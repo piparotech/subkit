@@ -8,6 +8,7 @@ export const serverOrganizationPoolListRequestSchema = z
     organizationSubjectId: identifier,
     limit: z.number().int().min(1).max(100).optional(),
     cursor: z.string().min(1).max(2048).optional(),
+    includeAllEnvironmentSources: z.boolean().optional(),
   })
   .strict()
 export type ServerOrganizationPoolListRequest = z.infer<
@@ -29,6 +30,7 @@ export const serverOrganizationPoolListResponseSchema = z
         .object({
           accessSourceId: identifier,
           poolId: identifier,
+          environment: z.enum(['sandbox', 'production']).nullable().optional(),
           poolKey: z.string().min(1),
           active: z.boolean(),
           sourceState: z.string().min(1),

@@ -55,6 +55,7 @@ export type {
   ContractLifecyclePreview,
   ContractLifecyclePreviewInput,
   ContractLifecycleResult,
+  ListLicenseHistoryInput,
   ListLicensesInput,
 } from './LicensesClient.js'
 export type {

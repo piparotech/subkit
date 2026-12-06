@@ -31,6 +31,7 @@ import {
 
 import type { HttpClient } from './HttpClient.js'
 import { SubKitApiError } from './errors.js'
+import { itemEnvironmentsMatch } from './itemEnvironments.js'
 import type { SubKitMutationOptions, SubKitRequestOptions } from './requestOptions.js'
 
 type AppInput<T extends { appId: string }> = Omit<T, 'appId'> & { appId?: string }
@@ -224,6 +225,8 @@ export class InvitationsClient {
     const query = new URLSearchParams({ appId: request.appId })
     if (request.limit !== undefined) query.set('limit', String(request.limit))
     if (request.cursor !== undefined) query.set('cursor', request.cursor)
+    if (request.includeAllEnvironmentSources !== undefined)
+      query.set('includeAllEnvironmentSources', String(request.includeAllEnvironmentSources))
     return this.options.http
       .get(
         `/api/server/organizations/${encodeURIComponent(request.organizationSubjectId)}/access-invitations?${query}`,
@@ -233,7 +236,8 @@ export class InvitationsClient {
             (result) =>
               result.appId === request.appId &&
               result.organizationSubjectId === request.organizationSubjectId &&
-              result.items.length <= (request.limit ?? 50),
+              result.items.length <= (request.limit ?? 50) &&
+              itemEnvironmentsMatch(request.includeAllEnvironmentSources, result.items),
             { message: 'Invitation list does not match the requested app, organization and page' },
           ),
         },
