@@ -263,8 +263,13 @@ reservation to a subject or backend-verified reference; `preview`, `claim` and
 `getClaimStatus` keep reviewed identity. `getDelivery` resends; `rotateCode`
 replaces without extra capacity or expiry. Delivery needs `invitations:deliver`.
 `access.listOrganizationPools` and `invitations.listForOrganization` page a
-licensee's pools and invitations; read every page. Details: Node README. Deploy
-the matching service first; opaque tokens remain supported.
+licensee's pools and invitations; read every page.
+`includeAllEnvironmentSources: true` adds the sources valid in all environments
+for a production key and names each item's `environment`. Details: Node README.
+Deploy the matching service first; opaque tokens remain supported.
+
+`licenses.listHistory({ sourceId })` pages a licence's change history newest
+first, with the operator display name your backend sent and no payloads.
 
 ## Record verified payment evidence
 

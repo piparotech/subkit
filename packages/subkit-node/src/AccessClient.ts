@@ -24,6 +24,7 @@ import {
 } from '@piparotech/subkit-core'
 
 import type { HttpClient } from './HttpClient.js'
+import { itemEnvironmentsMatch } from './itemEnvironments.js'
 import type { SubKitMutationOptions, SubKitRequestOptions } from './requestOptions.js'
 
 const capacityResultSchema = z.object({
@@ -256,6 +257,8 @@ export class AccessClient {
     const query = new URLSearchParams({ appId: request.appId })
     if (request.limit !== undefined) query.set('limit', String(request.limit))
     if (request.cursor !== undefined) query.set('cursor', request.cursor)
+    if (request.includeAllEnvironmentSources !== undefined)
+      query.set('includeAllEnvironmentSources', String(request.includeAllEnvironmentSources))
     return this.http.get(
       `/api/server/organizations/${encodeURIComponent(request.organizationSubjectId)}/access-pools?${query}`,
       {
@@ -264,7 +267,8 @@ export class AccessClient {
           (result) =>
             result.appId === request.appId &&
             result.organizationSubjectId === request.organizationSubjectId &&
-            result.items.length <= (request.limit ?? 50),
+            result.items.length <= (request.limit ?? 50) &&
+            itemEnvironmentsMatch(request.includeAllEnvironmentSources, result.items),
           { message: 'Organization pools do not match the requested app, organization and page' },
         ),
       },

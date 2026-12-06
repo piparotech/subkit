@@ -3,10 +3,13 @@ import { z } from 'zod'
 import {
   type ServerContractPlanVersionsResponse,
   type ServerLicenseDetailResponse,
+  type ServerLicenseHistoryResponse,
   type ServerLicenseKind,
   type ServerLicenseListResponse,
   serverContractPlanVersionsResponseSchema,
   serverLicenseDetailResponseSchema,
+  serverLicenseHistoryRequestSchema,
+  serverLicenseHistoryResponseSchema,
   serverLicenseListResponseSchema,
 } from '@piparotech/subkit-core'
 
@@ -52,6 +55,13 @@ export interface ListLicensesInput {
   query?: string
   queryScope?: 'all' | 'license'
   state?: 'pending' | 'active' | 'suspended' | 'expired' | 'revoked'
+}
+
+export interface ListLicenseHistoryInput {
+  appId?: string
+  cursor?: string
+  limit?: number
+  sourceId: string
 }
 
 export type ContractLifecycleAction = z.infer<typeof contractLifecycleActionSchema>
@@ -122,6 +132,32 @@ export class LicensesClient {
       ...options,
       responseSchema: serverLicenseDetailResponseSchema,
     })
+  }
+
+  listHistory(
+    input: ListLicenseHistoryInput,
+    options: SubKitRequestOptions = {},
+  ): Promise<ServerLicenseHistoryResponse> {
+    const request = serverLicenseHistoryRequestSchema.parse({
+      ...input,
+      appId: resolveAppId(input.appId, this.appId),
+    })
+    const query = new URLSearchParams({ appId: request.appId })
+    if (request.limit !== undefined) query.set('limit', String(request.limit))
+    if (request.cursor !== undefined) query.set('cursor', request.cursor)
+    return this.http.get(
+      `/api/server/licenses/${encodeURIComponent(request.sourceId)}/history?${query}`,
+      {
+        ...options,
+        responseSchema: serverLicenseHistoryResponseSchema.refine(
+          (result) =>
+            result.appId === request.appId &&
+            result.accessSourceId === request.sourceId &&
+            result.items.length <= (request.limit ?? 50),
+          { message: 'License history does not match the requested app, license and page' },
+        ),
+      },
+    )
   }
 
   contractPlanVersions(
