@@ -87,6 +87,7 @@ const expectedDocumentedRoutes = new Set([
   '/api/server/guest-checkout/status',
   '/api/server/licenses',
   '/api/server/licenses/$sourceId',
+  '/api/server/licenses/$sourceId/history',
   '/api/server/mail-suppressions',
   '/api/server/mails',
   '/api/server/manual-provisions',
