@@ -1,6 +1,9 @@
+import type { ZodType } from 'zod'
+
 import {
   type ServerDirectCheckoutOfferingRequest,
   type ServerDirectCheckoutOfferingResponse,
+  type ServerDirectCheckoutOfferingWithItemsResponse,
   type ServerDirectCheckoutRecoveryRequest,
   type ServerDirectCheckoutResumeRequest,
   type ServerDirectCheckoutSessionRequest,
@@ -18,6 +21,7 @@ import {
   serverBillingPortalSessionResponseSchema,
   serverDirectCheckoutOfferingRequestSchema,
   serverDirectCheckoutOfferingResponseSchema,
+  serverDirectCheckoutOfferingWithItemsResponseSchema,
   serverDirectCheckoutRecoveryRequestSchema,
   serverDirectCheckoutResumeRequestSchema,
   serverDirectCheckoutSessionResponseSchema,
@@ -221,18 +225,35 @@ export class CheckoutClient {
     })
   }
 
+  /** `includeItemPackages: true` requires a SubKit service with flexible subscriptions. */
+  getOffering(
+    input: GetDirectCheckoutOfferingInput & { includeItemPackages: true },
+    options?: SubKitRequestOptions,
+  ): Promise<ServerDirectCheckoutOfferingWithItemsResponse>
+  getOffering(
+    input: GetDirectCheckoutOfferingInput & { includeItemPackages?: false },
+    options?: SubKitRequestOptions,
+  ): Promise<ServerDirectCheckoutOfferingResponse>
+  getOffering(
+    input: GetDirectCheckoutOfferingInput,
+    options?: SubKitRequestOptions,
+  ): Promise<ServerDirectCheckoutOfferingWithItemsResponse>
   getOffering(
     input: GetDirectCheckoutOfferingInput,
     options: SubKitRequestOptions = {},
-  ): Promise<ServerDirectCheckoutOfferingResponse> {
+  ): Promise<ServerDirectCheckoutOfferingWithItemsResponse> {
     const body = serverDirectCheckoutOfferingRequestSchema.parse({
       ...input,
       appId: resolveAppId(input.appId, this.appId),
     })
+    const responseSchema: ZodType<ServerDirectCheckoutOfferingWithItemsResponse> =
+      body.includeItemPackages === true
+        ? serverDirectCheckoutOfferingWithItemsResponseSchema
+        : serverDirectCheckoutOfferingResponseSchema
     return this.http.post('/api/server/direct-checkout/offering', {
       ...options,
       body,
-      responseSchema: serverDirectCheckoutOfferingResponseSchema.refine(
+      responseSchema: responseSchema.refine(
         (offering) => offering.identifier === body.offeringIdentifier,
         { message: 'Checkout offering does not match the request' },
       ),

@@ -1,5 +1,6 @@
 export { SubKit } from './SubKit.js'
 export { invitationRejectionOf } from './InvitationsClient.js'
+export { promotionRejectionOf, subscriptionRefusalOf } from './SubscriptionsClient.js'
 export type { SubKitOptions } from './SubKit.js'
 export type {
   ClaimInvitationInput,
@@ -100,6 +101,18 @@ export type {
 } from './ProductsClient.js'
 export type { SubKitMutationOptions, SubKitRequestOptions } from './requestOptions.js'
 export type {
+  AddSubscriptionDiscountInput,
+  CancelSubscriptionChangeInput,
+  CancelSubscriptionInput,
+  CreateSubscriptionCheckoutInput,
+  GetSubscriptionStateInput,
+  PreviewSubscriptionCancelInput,
+  PreviewSubscriptionChangeInput,
+  QuoteSubscriptionInput,
+  RequestSubscriptionChangeInput,
+  ResumeSubscriptionInput,
+} from './SubscriptionsClient.js'
+export type {
   ServerBillingPortalSessionRequest,
   ServerBillingPortalSessionResponse,
   ServerContractPlanVersion,
@@ -114,6 +127,26 @@ export type {
   ServerDirectBillingReturnTarget,
   ServerDirectCheckoutSessionRequest,
   ServerDirectCheckoutSessionResponse,
+  ServerDirectCheckoutOfferingWithItemsResponse,
+  DirectCheckoutItem,
+  DirectCheckoutItemKind,
+  DirectCheckoutItemPackage,
+  DirectCheckoutItemPrice,
+  PromotionRejection,
+  ServerDirectSubscriptionCancelPreviewResponse,
+  ServerDirectSubscriptionCancelResponse,
+  ServerDirectSubscriptionChangeCancelResponse,
+  ServerDirectSubscriptionChangePreviewResponse,
+  ServerDirectSubscriptionChangeResponse,
+  ServerDirectSubscriptionChangeState,
+  ServerDirectSubscriptionDiscount,
+  ServerDirectSubscriptionDiscountResponse,
+  ServerDirectSubscriptionOrderItems,
+  ServerDirectSubscriptionQuoteResponse,
+  ServerDirectSubscriptionRefusalReason,
+  ServerDirectSubscriptionResumeResponse,
+  ServerDirectSubscriptionStateResponse,
+  ServerDirectSubscriptionTargetPlan,
   ServerEntitlementCheckReason,
   ServerEntitlementCheckRequest,
   ServerEntitlementCheckResponse,

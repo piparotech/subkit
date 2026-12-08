@@ -57,7 +57,7 @@ export const nimbusConfig = defineNimbusConfig({
           'expo/troubleshooting',
         ],
       },
-      { label: 'Node.js backend', items: ['node/overview'] },
+      { label: 'Node.js backend', items: ['node/overview', 'node/flexible-subscriptions'] },
       {
         label: 'Stores',
         items: ['stores/overview', 'stores/apple', 'stores/google-play'],

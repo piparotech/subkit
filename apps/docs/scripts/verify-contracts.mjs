@@ -1,12 +1,22 @@
 import { readFile } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 
 const root = resolve(import.meta.dirname, '../../..')
 const contentRoot = join(root, 'apps/docs/src/content/docs')
 const errors = []
 
-async function requireExports(moduleName, sourcePath, names) {
+async function readExportedSource(sourcePath) {
   const source = await readFile(sourcePath, 'utf8')
+  const reexported = await Promise.all(
+    [...source.matchAll(/export\s*\*\s*from\s*'(\.[^']+)\.js'/gu)].map(([, path]) =>
+      readExportedSource(join(dirname(sourcePath), `${path}.ts`)),
+    ),
+  )
+  return [source, ...reexported].join('\n')
+}
+
+async function requireExports(moduleName, sourcePath, names) {
+  const source = await readExportedSource(sourcePath)
   for (const name of names) {
     const pattern = new RegExp(
       `(?:export\\s+(?:class|const|function)\\s+${name}\\b|export\\s*\\{[^}]*\\b${name}\\b)`,
@@ -28,10 +38,17 @@ await requireExports('@piparotech/subkit-core', join(root, 'packages/subkit-core
   'serverDirectBillingSummaryResponseSchema',
   'serverDirectCheckoutSessionRequestSchema',
   'serverDirectCheckoutSessionResponseSchema',
+  'serverDirectCheckoutOfferingWithItemsResponseSchema',
+  'serverDirectSubscriptionQuoteRequestSchema',
+  'serverDirectSubscriptionCheckoutRequestSchema',
+  'serverDirectSubscriptionStateResponseSchema',
+  'serverDirectSubscriptionRefusalReasonSchema',
   'subKitApiErrorResponseSchema',
 ])
 await requireExports('@piparotech/subkit-node', join(root, 'packages/subkit-node/src/index.ts'), [
   'SubKit',
+  'subscriptionRefusalOf',
+  'promotionRejectionOf',
   'SubKitApiError',
   'isSubKitApiError',
 ])
@@ -78,6 +95,16 @@ const expectedDocumentedRoutes = new Set([
   '/api/server/devices',
   '/api/server/devices/$activationId',
   '/api/server/direct-checkout/sessions',
+  '/api/server/direct-subscription-checkouts',
+  '/api/server/direct-subscription-quotes',
+  '/api/server/direct-subscriptions/$subscriptionRef/cancel',
+  '/api/server/direct-subscriptions/$subscriptionRef/cancel/preview',
+  '/api/server/direct-subscriptions/$subscriptionRef/resume',
+  '/api/server/direct-subscriptions/$subscriptionRef/changes',
+  '/api/server/direct-subscriptions/$subscriptionRef/changes/$changeId/cancel',
+  '/api/server/direct-subscriptions/$subscriptionRef/changes/preview',
+  '/api/server/direct-subscriptions/$subscriptionRef/discount',
+  '/api/server/direct-subscriptions/$subscriptionRef/state',
   '/api/server/billing-portal/sessions',
   '/api/server/direct-billing/summary',
   '/api/server/devices/budget-reset',

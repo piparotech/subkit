@@ -18,6 +18,11 @@ export type PlanVersionLifecycleResult = z.infer<typeof planVersionLifecycleResu
 
 export interface UpdatePlanVersionLifecycleInput {
   action: 'publish' | 'retire'
+  /**
+   * Publish only: exactly the item keys that the draft removes from the last published or
+   * retired version, at most 200. Requires SubKit 0.34.0 or later.
+   */
+  confirmRemovedItemKeys?: string[]
   planVersionId: string
   reason: string
 }
@@ -41,6 +46,14 @@ export class ProductsClient {
     options: SubKitMutationOptions,
   ): Promise<PlanVersionLifecycleResult> {
     const { planVersionId, ...body } = input
+    if (body.confirmRemovedItemKeys != null) {
+      if (body.action !== 'publish') {
+        throw new Error('SubKit confirmRemovedItemKeys applies only to publish.')
+      }
+      if (body.confirmRemovedItemKeys.length > 200) {
+        throw new Error('SubKit confirmRemovedItemKeys accepts at most 200 item keys.')
+      }
+    }
     return this.http.patch(`/api/server/plan-versions/${encodeURIComponent(planVersionId)}`, {
       ...options,
       body,
