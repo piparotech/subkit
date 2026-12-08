@@ -74,6 +74,7 @@ Server requests use an app-scoped `sk_srv_…` key with the listed capability.
 | `/api/server/entitlements/check`                  | `access:read`         |
 | `/api/server/licenses`                            | `access:read`         |
 | `/api/server/licenses/:sourceId`                  | `access:read`         |
+| `/api/server/licenses/:sourceId/history`          | `access:read`         |
 | `/api/server/access-pools/:poolId`                | `access:read`         |
 | `/api/server/devices`                             | `access:read`         |
 | `/api/server/direct-billing/summary`              | `direct_billing:read` |
@@ -375,6 +376,44 @@ revoke, or shorten current access. Reverting the schedule remains a separate
 lifecycle event. Renewal extends Contract and source-bound validity windows in
 one transaction and records operator audit plus `contract_renewed` evidence.
 The Node client exposes preview/apply through `subkit.licenses`.
+
+`GET /api/server/licenses/:sourceId/history?appId=…` requires `access:read` and
+returns a licence's change history newest first: audit entries of the licence,
+its licensee changes and the pools, allocations and reservations of its pools.
+`limit` is 1 to 100 (default 50); follow `nextCursor` as `cursor` until it is
+`null`. A key reads only licences it may manage (production key: production and
+all-environment licences; sandbox key: sandbox licences); others answer `404`.
+
+```json
+{
+  "appId": "app_123",
+  "accessSourceId": "source_123",
+  "items": [
+    {
+      "id": "audit_123",
+      "action": "access.pools.suspend",
+      "target": { "kind": "pool", "id": "pool_123" },
+      "reason": "club cancelled",
+      "actorKind": "server_api_key",
+      "operatorDisplayName": "Pat Admin",
+      "createdAt": "2026-12-06T10:15:00.000Z"
+    }
+  ],
+  "nextCursor": null
+}
+```
+
+`target.kind` is `source`, `licensee`, `pool`, `allocation` or `reservation`;
+`actorKind` is `server_api_key`, `console_user` or `system`.
+`operatorDisplayName` is the operator display name the calling backend sent;
+operator user IDs and change payloads are never returned. `action` is an open
+string. The Node client reads it with `subkit.licenses.listHistory`.
+
+`GET /api/server/organizations/:organizationSubjectId/access-pools` and
+`.../access-invitations` accept `includeAllEnvironmentSources=true`. The page
+then lists every source the key may manage, and each item carries its source
+`environment` (`sandbox`, `production` or `null` for all environments). Without
+the parameter the response is unchanged. Requires SubKit 0.32.0.
 
 ## Billing reads and mails
 

@@ -493,6 +493,94 @@ test('organization invitation lists never accept codes and bind app, organizatio
   }
 })
 
+test('organization lists opt in to all-environment sources and parse each item environment', async () => {
+  const pools = {
+    ...poolPage,
+    environment: 'production',
+    items: [
+      { ...organizationPool, environment: null },
+      { ...organizationPool, poolId: 'production-pool', environment: 'production' },
+    ],
+  }
+  const { client, requests } = fixture(pools)
+  assert.deepEqual(
+    await client.access.listOrganizationPools({
+      organizationSubjectId: 'club',
+      includeAllEnvironmentSources: true,
+    }),
+    pools,
+  )
+  assert.equal(
+    requests[0].url,
+    'https://example.invalid/api/server/organizations/club/access-pools?appId=app&includeAllEnvironmentSources=true',
+  )
+  const invitations = {
+    ...invitationPage,
+    environment: 'production',
+    items: [{ ...invitationPage.items[0], environment: null }],
+  }
+  const { client: invitationClient, requests: invitationRequests } = fixture(invitations)
+  assert.deepEqual(
+    await invitationClient.invitations.listForOrganization({
+      organizationSubjectId: 'club',
+      includeAllEnvironmentSources: true,
+    }),
+    invitations,
+  )
+  assert.equal(
+    invitationRequests[0].url,
+    'https://example.invalid/api/server/organizations/club/access-invitations?appId=app&includeAllEnvironmentSources=true',
+  )
+
+  const { client: explicitFalse, requests: falseRequests } = fixture(poolPage)
+  await explicitFalse.access.listOrganizationPools({
+    organizationSubjectId: 'club',
+    includeAllEnvironmentSources: false,
+  })
+  assert.equal(
+    falseRequests[0].url,
+    'https://example.invalid/api/server/organizations/club/access-pools?appId=app&includeAllEnvironmentSources=false',
+  )
+
+  const { client: missing } = fixture(poolPage)
+  await assert.rejects(
+    () =>
+      missing.access.listOrganizationPools({
+        organizationSubjectId: 'club',
+        includeAllEnvironmentSources: true,
+      }),
+    { code: 'validation_failed' },
+  )
+  const { client: unrequested } = fixture(pools)
+  await assert.rejects(
+    () => unrequested.access.listOrganizationPools({ organizationSubjectId: 'club' }),
+    { code: 'validation_failed' },
+  )
+  const { client: unrequestedInvitations } = fixture(invitations)
+  await assert.rejects(
+    () => unrequestedInvitations.invitations.listForOrganization({ organizationSubjectId: 'club' }),
+    { code: 'validation_failed' },
+  )
+  const { client: wrongEnvironment } = fixture({
+    ...pools,
+    items: [{ ...organizationPool, environment: 'all' }],
+  })
+  await assert.rejects(
+    () =>
+      wrongEnvironment.access.listOrganizationPools({
+        organizationSubjectId: 'club',
+        includeAllEnvironmentSources: true,
+      }),
+    { code: 'validation_failed' },
+  )
+  await assert.rejects(async () =>
+    client.access.listOrganizationPools({
+      organizationSubjectId: 'club',
+      includeAllEnvironmentSources: 'true',
+    }),
+  )
+})
+
 test('preview names the inviting organization licensee or explicitly none', async () => {
   for (const organizationSubjectId of ['club', null]) {
     const { client } = fixture({ ...preview, organizationSubjectId })

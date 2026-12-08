@@ -184,7 +184,12 @@ const pageRequest = {
 }
 
 export const serverOrganizationInvitationListRequestSchema = z
-  .object({ appId: identifier, organizationSubjectId: identifier, ...pageRequest })
+  .object({
+    appId: identifier,
+    organizationSubjectId: identifier,
+    ...pageRequest,
+    includeAllEnvironmentSources: z.boolean().optional(),
+  })
   .strict()
 export type ServerOrganizationInvitationListRequest = z.infer<
   typeof serverOrganizationInvitationListRequestSchema
@@ -203,6 +208,7 @@ export const serverOrganizationInvitationListResponseSchema = z
           reservationId: identifier,
           poolId: identifier,
           accessSourceId: identifier,
+          environment: z.enum(['sandbox', 'production']).nullable().optional(),
           state: z.enum(['pending', 'claimed', 'expired', 'revoked']),
           quantity: z.number().int().positive(),
           codeVersion: z.number().int().positive(),

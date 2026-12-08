@@ -122,6 +122,21 @@ addition to suspend/resume/revoke, finite contracts support `renew`,
 auto-renew, and term-end guards; scheduling non-renewal never ends current
 access before the term end.
 
+### Licence history
+
+`licenses.listHistory({ sourceId, limit, cursor })` returns one page (default 50,
+maximum 100) of a licence's change history, newest first: the licence itself, its
+licensee changes and the pools, allocations and reservations of its pools. Each
+entry has `id`, `action`, `target` (`kind` `source`, `licensee`, `pool`,
+`allocation` or `reservation`, and its `id`), `reason`, `actorKind`
+(`server_api_key`, `console_user` or `system`), `operatorDisplayName` and
+`createdAt`. `operatorDisplayName` is the operator display name your backend sent
+with the change; operator user IDs and change payloads are never returned.
+`action` is an open string. Follow `nextCursor` until it is null. It needs
+`access:read` and SubKit 0.32.0. A key reads only licences it may manage: a
+production key production and all-environment licences, a sandbox key sandbox
+licences; others answer `404`.
+
 ## Organization pool selection
 
 `subkit.checkout.getOrganizationGuestAccess({ purchaseReference, subjectId })`
@@ -312,6 +327,15 @@ and refuse when none or several match. Usage is an observation, not a reservatio
 the organization's managed invitations newest first with state, expiry, code
 version and display data; claimed ones name their canonical `allocationId` and its
 current `allocationState`. It never returns codes.
+
+Both lists default to the sources of the key's own environment. Pass
+`includeAllEnvironmentSources: true` to receive every source the key may manage:
+a production key then also sees pools and invitations of sources valid in all
+environments, such as club contracts. Each item of an opted-in page carries its
+source `environment` (`'sandbox'`, `'production'` or `null` for all
+environments); the top-level `environment` still names the key's environment.
+Without the option no item carries `environment`. The option needs SubKit 0.32.0;
+older services reject the parameter with `400`.
 
 Required capabilities: format read/write use `catalog:read/write`; organization
 pools, preview and

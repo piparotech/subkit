@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.22
+
+### Patch Changes
+
+- Updated dependencies [2c787da]
+  - @piparotech/subkit-core@0.8.0
+
 ## 0.1.21
 
 ### Patch Changes
