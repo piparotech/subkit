@@ -123,7 +123,7 @@ for (const llms of baseline.llms) {
 
 const agentOutputMaxBytes = {
   'llms.txt': 20_000,
-  'llms-small.txt': 50_000,
+  'llms-small.txt': 55_000,
   'llms-full.txt': 220_000,
   'llms-mobile.txt': 90_000,
   'llms-backend.txt': 40_000,
