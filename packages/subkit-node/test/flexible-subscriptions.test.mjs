@@ -477,3 +477,40 @@ test('plan publish forwards the confirmed removed item keys', async () => {
   )
   assert.equal(requests.length, 2)
 })
+
+test('checkout sends a trimmed app reference on both buyer shapes', async () => {
+  const { requests, subkit } = createClient(() => ({
+    checkoutIntentId: 'checkout-intent:3',
+    redirectUrl: 'https://checkout.stripe.com/c/pay/cs_test_3',
+    redirectUrlExpiresAt: '2026-11-20T12:30:00.000Z',
+  }))
+  const order = {
+    offeringIdentifier: 'default',
+    packageIdentifier: 'team',
+    selectionRevision: revision,
+    reason: 'Customer chose Team',
+    items: [{ key: 'base', quantity: 1 }],
+  }
+  await subkit.subscriptions.createCheckout(
+    { ...order, subjectId: 'user-1', appReference: ' LIC-1 ' },
+    { idempotencyKey: 'checkout-ref-1' },
+  )
+  await subkit.subscriptions.createCheckout(
+    {
+      ...order,
+      buyer: 'organization',
+      purchaseReference: '6f1c0e7a-2d4b-4c8e-9a31-5b7d2e8f0a14',
+      appReference: 'LIC-2',
+    },
+    { idempotencyKey: 'checkout-ref-2' },
+  )
+  assert.equal(requests[0].body.appReference, 'LIC-1')
+  assert.equal(requests[1].body.appReference, 'LIC-2')
+  assert.throws(() =>
+    subkit.subscriptions.createCheckout(
+      { ...order, subjectId: 'user-1', appReference: 'x'.repeat(65) },
+      { idempotencyKey: 'checkout-ref-3' },
+    ),
+  )
+  assert.equal(requests.length, 2)
+})

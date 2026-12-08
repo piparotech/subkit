@@ -43,7 +43,7 @@ const order = {
 }
 const quote = await subkit.subscriptions.quote({ ...order, buyerCountry: 'DE' })
 const checkout = await subkit.subscriptions.createCheckout(
-  { ...order, reason: 'Customer chose Team', subjectId: 'subject_123' },
+  { ...order, reason: 'Customer chose Team', subjectId: 'subject_123', appReference: 'LIC-123' },
   { idempotencyKey: 'subscription-checkout:subject_123:team' },
 )
 // Store it: every later call names the subscription with it.
@@ -60,6 +60,8 @@ An organization buys with `buyer: 'organization'` and a UUID
 `purchaseReference` instead of `subjectId`, pays as a guest and is bound with
 `associateOrganizationGuestPurchase`. With a `promotionCode` it also needs
 `organizationSubjectId`. An item checkout cannot be resumed: open a new one.
+The optional `appReference` (1 to 64 characters, trimmed) names the purchase
+for the cancel calls. The same key with another `appReference` is a conflict.
 
 ## Change
 
@@ -108,8 +110,11 @@ subscription. `items` holds the confirmed recurring items. A pool `capacity`
 of `null` means no limit. `paymentGraceUntil` is the end of the grace period
 after a failed renewal, or `null`.
 
-`previewCancel`, `cancel` and `resume` need the `appReference` that the app
-answered to an app event of the subscription, otherwise they answer `404`.
+`previewCancel`, `cancel` and `resume` find the subscription by its
+`appReference`, otherwise they answer `404`. Send your own name for the
+purchase, for example a license ID, as `appReference` in `createCheckout`
+(SubKit 0.34.1 or later). Without it, the reference exists only after the app
+answered a later app event of the subscription with one.
 `cancel` answers `mode`, `endsOn` and `refund` (`amount` in the minor unit, or
 `null` until known). `resume` answers `nextChargeOn`.
 

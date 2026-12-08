@@ -312,3 +312,27 @@ test('cancel and resume answers parse the service shapes', () => {
     false,
   )
 })
+
+test('checkout requests take an optional trimmed app reference', () => {
+  const request = {
+    appId: 'app',
+    items: [{ key: 'base', quantity: 1 }],
+    offeringIdentifier: 'default',
+    packageIdentifier: 'team',
+    reason: 'Customer chose Team',
+    selectionRevision: revision,
+    subjectId: 'user-1',
+  }
+  assert.deepEqual(serverDirectSubscriptionCheckoutRequestSchema.parse(request), request)
+  assert.equal(
+    serverDirectSubscriptionCheckoutRequestSchema.parse({ ...request, appReference: ' LIC-1 ' })
+      .appReference,
+    'LIC-1',
+  )
+  for (const appReference of ['   ', 'x'.repeat(65)]) {
+    assert.equal(
+      serverDirectSubscriptionCheckoutRequestSchema.safeParse({ ...request, appReference }).success,
+      false,
+    )
+  }
+})

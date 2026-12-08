@@ -207,8 +207,9 @@ with `includeItemPackages: true`. The subscription reference is the
 `checkoutIntentId` of the subscription checkout, of the form
 `checkout-intent:<id>`. The cancel routes also apply to single-price Direct
 subscriptions. They take the `appReference` of the purchase: the app's answer to
-its app event, or the `appReference` of its checkout. An item checkout has no
-`appReference`, so it needs the app event answer.
+its app event, or the `appReference` of its checkout. The subscription checkout
+takes `appReference` from SubKit 0.34.1; SubKit 0.34.0 refuses the field with
+`400 validation_failed`.
 
 | Endpoint                                                                     | Method | Capability             | Idempotency key |
 | ---------------------------------------------------------------------------- | ------ | ---------------------- | --------------- |
