@@ -165,6 +165,15 @@ test('order requests bound items and quantities', () => {
     parse({ items: Array.from({ length: 51 }, (_, index) => ({ key: `k${index}`, quantity: 1 })) }),
     false,
   )
+  assert.equal(
+    parse({
+      items: [
+        { key: 'seats', quantity: 4 },
+        { key: 'seats', quantity: 6 },
+      ],
+    }),
+    false,
+  )
   assert.equal(parse({ buyerCountry: 'de' }), false)
   assert.equal(parse({ amountMicros: 1 }), false)
 })

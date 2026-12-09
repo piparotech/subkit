@@ -44,7 +44,8 @@ for (const checkoutPackage of offering.packages) {
 ## Quote and buy
 
 `items` is the complete order of 1 to 50 items, inside the `minQuantity` and
-`maxQuantity` of each item. SubKit prices it from the catalog.
+`maxQuantity` of each item. Each item key occurs once. SubKit prices it from
+the catalog.
 
 ```ts compile
 const order = {

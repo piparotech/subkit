@@ -59,6 +59,11 @@ export const serverDirectSubscriptionOrderItemsSchema = z
   .array(z.strictObject({ key: z.string().min(1), quantity: orderQuantitySchema }))
   .min(1)
   .max(50)
+  .superRefine((items, context) => {
+    if (new Set(items.map((item) => item.key)).size !== items.length) {
+      context.addIssue({ code: 'custom', message: 'Duplicate items keys' })
+    }
+  })
 
 export const serverDirectSubscriptionQuoteRequestSchema = z.strictObject({
   appId: z.string().min(1),

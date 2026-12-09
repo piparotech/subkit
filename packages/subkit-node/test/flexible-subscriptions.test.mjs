@@ -302,7 +302,7 @@ test('change cancel accepts the restored change and rejects another subscription
   assert.equal(requests.length, 3)
 })
 
-test('subscription client refuses a malformed reference or idempotency key before the request', () => {
+test('subscription client refuses a malformed reference, idempotency key or order before the request', () => {
   const { requests, subkit } = createClient(() => ({}))
   for (const ref of [' ', 'sub_1', 'checkout-intent:', 'checkout-intent:Upper']) {
     assert.throws(() => subkit.subscriptions.getState({ subscriptionRef: ref }))
@@ -331,6 +331,28 @@ test('subscription client refuses a malformed reference or idempotency key befor
     subkit.subscriptions.cancelChange(
       { subscriptionRef, changeId: ' ', reason: 'Kept the seats' },
       { idempotencyKey: 'cancel-1' },
+    ),
+  )
+  const duplicateItems = [
+    { key: 'seats', quantity: 4 },
+    { key: 'seats', quantity: 6 },
+  ]
+  assert.throws(() =>
+    subkit.subscriptions.quote({
+      offeringIdentifier: 'default',
+      packageIdentifier: 'team',
+      selectionRevision: revision,
+      buyerCountry: 'DE',
+      items: duplicateItems,
+    }),
+  )
+  assert.throws(() =>
+    subkit.subscriptions.previewChange({ subscriptionRef, items: duplicateItems }),
+  )
+  assert.throws(() =>
+    subkit.subscriptions.requestChange(
+      { ...change, items: duplicateItems },
+      { idempotencyKey: 'change-1' },
     ),
   )
   assert.equal(requests.length, 0)
