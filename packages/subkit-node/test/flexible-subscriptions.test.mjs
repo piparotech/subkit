@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { SubKit, promotionRejectionOf, subscriptionRefusalOf } from '../dist/index.js'
+import {
+  SubKit,
+  SubKitApiError,
+  promotionRejectionOf,
+  subscriptionRefusalOf,
+} from '../dist/index.js'
 
 const revision = 'a'.repeat(64)
 const subscriptionRef = 'checkout-intent:6f1c'
@@ -522,13 +527,13 @@ test('plan publish forwards the confirmed removed item keys', async () => {
     confirmRemovedItemKeys: ['addon'],
   })
   assert.deepEqual(requests[1].body, { action: 'publish', reason: 'Publish' })
-  assert.throws(() =>
+  await assert.rejects(
     subkit.products.updatePlanVersionLifecycle(
       { action: 'retire', planVersionId: 'pv_1', reason: 'Retire', confirmRemovedItemKeys: [] },
       { idempotencyKey: 'retire-1' },
     ),
   )
-  assert.throws(() =>
+  await assert.rejects(
     subkit.products.updatePlanVersionLifecycle(
       {
         action: 'publish',
@@ -540,22 +545,37 @@ test('plan publish forwards the confirmed removed item keys', async () => {
     ),
   )
   for (const key of ['Seat-1', '', '1seat', 'x'.repeat(65)]) {
-    assert.throws(() =>
+    await assert.rejects(
       subkit.products.updatePlanVersionLifecycle(
         { action: 'publish', planVersionId: 'pv_1', reason: 'Drop', confirmRemovedItemKeys: [key] },
         { idempotencyKey: 'publish-4' },
       ),
     )
   }
-  for (const idempotencyKey of ['short', '  short  ', 'x'.repeat(201)]) {
-    assert.throws(() =>
-      subkit.products.updatePlanVersionLifecycle(
-        { action: 'publish', planVersionId: 'pv_1', reason: 'Publish' },
-        { idempotencyKey },
-      ),
-    )
-  }
   assert.equal(requests.length, 2)
+})
+
+test('plan publish leaves the idempotency key check to SubKit', async () => {
+  const requests = []
+  const subkit = new SubKit({
+    apiBaseUrl: 'https://subkit.example.invalid',
+    appId: 'app',
+    secretKey: 'sk_srv_fixture',
+    fetch: async (input, init) => {
+      requests.push(new Headers(init.headers).get('idempotency-key'))
+      return Response.json(
+        { error: { code: 'validation_failed', message: 'Invalid Idempotency-Key' } },
+        { status: 400 },
+      )
+    },
+  })
+  const result = subkit.products.updatePlanVersionLifecycle(
+    { action: 'publish', planVersionId: 'pv_1', reason: 'Publish' },
+    { idempotencyKey: 'short' },
+  )
+  assert.ok(result instanceof Promise)
+  await assert.rejects(result, (error) => error instanceof SubKitApiError && error.status === 400)
+  assert.deepEqual(requests, ['short'])
 })
 
 test('checkout sends a trimmed app reference on both buyer shapes', async () => {

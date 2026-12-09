@@ -180,8 +180,8 @@ the payment provider failed or disagrees with the catalog. Retry it with backoff
 if it stays, fix the catalog price.
 
 An idempotency key has 8 to 200 characters. `requestChange` refuses the prefix
-`restore:`. The client checks both before the request. Do not share a key
-between sandbox and production.
+`restore:`. The `subscriptions` client checks both before the request. Do not
+share a key between sandbox and production.
 
 `products.updatePlanVersionLifecycle` takes `confirmRemovedItemKeys`, exactly
 the removed item keys (at most 200), to publish a draft. It applies only to

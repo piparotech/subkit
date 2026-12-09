@@ -7,11 +7,7 @@ import {
 } from '@piparotech/subkit-core'
 
 import type { HttpClient } from './HttpClient.js'
-import {
-  type SubKitMutationOptions,
-  type SubKitRequestOptions,
-  idempotencyKeySchema,
-} from './requestOptions.js'
+import type { SubKitMutationOptions, SubKitRequestOptions } from './requestOptions.js'
 
 const itemKeyPattern = /^[a-z][a-z0-9_]{0,63}$/
 
@@ -47,7 +43,8 @@ export class ProductsClient {
     this.http = options.http
   }
 
-  updatePlanVersionLifecycle(
+  // Async: callers of this released method handle every failure as a rejected promise.
+  async updatePlanVersionLifecycle(
     input: UpdatePlanVersionLifecycleInput,
     options: SubKitMutationOptions,
   ): Promise<PlanVersionLifecycleResult> {
@@ -63,8 +60,7 @@ export class ProductsClient {
         throw new Error('SubKit confirmRemovedItemKeys accepts only item keys such as seats_2.')
       }
     }
-    idempotencyKeySchema.parse(options.idempotencyKey)
-    return this.http.patch(`/api/server/plan-versions/${encodeURIComponent(planVersionId)}`, {
+    return await this.http.patch(`/api/server/plan-versions/${encodeURIComponent(planVersionId)}`, {
       ...options,
       body,
       responseSchema: planVersionLifecycleResultSchema,
