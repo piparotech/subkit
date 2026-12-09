@@ -59,7 +59,16 @@ the code.
 An organization buys with `buyer: 'organization'` and a UUID
 `purchaseReference` instead of `subjectId`, pays as a guest and is bound with
 `associateOrganizationGuestPurchase`. With a `promotionCode` it also needs
-`organizationSubjectId`. An item checkout cannot be resumed: open a new one.
+`organizationSubjectId`.
+
+An item checkout cannot be resumed, but its form stays payable until
+`redirectUrlExpiresAt`. To show the form again, repeat `createCheckout` with the
+same key and body: SubKit answers with the same form. To replace an
+organization checkout, call `checkout.expireGuestSession` first and open the
+new checkout, with a new `purchaseReference` and key, only on
+`state: 'expired'`. An individual checkout cannot be expired: open a new one
+only after `redirectUrlExpiresAt`.
+
 The optional `appReference` (1 to 64 characters, trimmed) names the purchase
 for the cancel calls. The same key with another `appReference` is a conflict.
 
