@@ -173,8 +173,9 @@ try {
   `schedule_attached`, `no_discount`, `not_running`, `not_cancelled`,
   `cancellation_effective`: read the state again and show it.
 
-A refused promotion code is `400` with `details.promotionRejection`, read with
-`promotionRejectionOf(error)`. An unknown code is `404`. `409 already_owned`
+A refused promotion code is `400 invalid_request` with
+`details.promotionRejection`, read with `promotionRejectionOf(error)`. An unknown
+code is `404 not_found`, and the helper returns `invalid`. `409 already_owned`
 means the subject already pays for the plan. A `502` on quote or change means
 the payment provider failed or disagrees with the catalog. Retry it with backoff;
 if it stays, fix the catalog price.

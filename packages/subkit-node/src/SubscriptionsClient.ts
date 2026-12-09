@@ -317,14 +317,26 @@ const promotionDetailsSchema = z.object({ promotionRejection: promotionRejection
 export function subscriptionRefusalOf(
   error: unknown,
 ): ServerDirectSubscriptionRefusalReason | null {
-  if (!(error instanceof SubKitApiError) || error.status !== 409) return null
+  if (
+    !(error instanceof SubKitApiError) ||
+    error.status !== 409 ||
+    error.code !== 'invalid_request'
+  ) {
+    return null
+  }
   const details = refusalDetailsSchema.safeParse(error.details)
   return details.success ? details.data.reason : null
 }
 
-/** The `details.promotionRejection` of a refused promotion code, or `null` for any other error. */
+/**
+ * The `details.promotionRejection` of a refused promotion code (`400 invalid_request`, or
+ * `404 not_found` for an unknown code), or `null` for any other error.
+ */
 export function promotionRejectionOf(error: unknown): PromotionRejection | null {
   if (!(error instanceof SubKitApiError)) return null
+  const refused = error.status === 400 && error.code === 'invalid_request'
+  const unknown = error.status === 404 && error.code === 'not_found'
+  if (!refused && !unknown) return null
   const details = promotionDetailsSchema.safeParse(error.details)
   return details.success ? details.data.promotionRejection : null
 }

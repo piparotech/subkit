@@ -502,6 +502,20 @@ test('refusal helpers read typed reasons and ignore everything else', async () =
   assert.equal(promotionRejectionOf(error), 'expired')
   assert.equal(subscriptionRefusalOf(error), null)
 
+  status = 404
+  body = apiError('not_found', { promotionRejection: 'invalid' })
+  assert.equal(promotionRejectionOf(await failure()), 'invalid')
+
+  status = 409
+  body = apiError('already_owned', { reason: 'discount_present', promotionRejection: 'used' })
+  error = await failure()
+  assert.equal(subscriptionRefusalOf(error), null)
+  assert.equal(promotionRejectionOf(error), null)
+
+  status = 400
+  body = apiError('validation_failed', { promotionRejection: 'expired' })
+  assert.equal(promotionRejectionOf(await failure()), null)
+
   assert.equal(subscriptionRefusalOf(new Error('boom')), null)
   assert.equal(promotionRejectionOf(undefined), null)
 })
