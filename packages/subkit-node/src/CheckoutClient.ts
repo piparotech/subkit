@@ -242,6 +242,11 @@ export class CheckoutClient {
     input: GetDirectCheckoutOfferingInput & { includeItemPackages?: boolean },
     options?: SubKitRequestOptions,
   ): Promise<ServerDirectCheckoutOfferingWithItemsResponse>
+  // Never selected by a call, but ReturnType and Parameters read the last overload.
+  getOffering(
+    input: GetDirectCheckoutOfferingInput,
+    options?: SubKitRequestOptions,
+  ): Promise<ServerDirectCheckoutOfferingResponse>
   getOffering(
     input: GetDirectCheckoutOfferingInput & { includeItemPackages?: boolean },
     options: SubKitRequestOptions = {},

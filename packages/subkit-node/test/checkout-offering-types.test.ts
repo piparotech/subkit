@@ -25,5 +25,19 @@ export async function offeringAnswers() {
     ...typedInput,
     includeItemPackages,
   })
-  return [priceOnly, withoutFlag, withItems, wideFlag, wideAsPriceOnly]
+  const falseFlag: ServerDirectCheckoutOfferingResponse = await subkit.checkout.getOffering({
+    ...typedInput,
+    includeItemPackages: false,
+  })
+  // @ts-expect-error Item packages are possible when the flag is true.
+  const trueAsPriceOnly: ServerDirectCheckoutOfferingResponse = await subkit.checkout.getOffering({
+    ...typedInput,
+    includeItemPackages: true,
+  })
+  return [priceOnly, withoutFlag, withItems, wideFlag, wideAsPriceOnly, falseFlag, trueAsPriceOnly]
 }
+
+type DerivedOffering = Awaited<ReturnType<SubKit['checkout']['getOffering']>>
+export const derivedAmount = (offering: DerivedOffering): number =>
+  offering.packages[0]?.amountMicros ?? 0
+export const derivedInput: Parameters<SubKit['checkout']['getOffering']>[0] = typedInput
