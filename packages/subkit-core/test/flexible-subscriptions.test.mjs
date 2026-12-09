@@ -7,6 +7,7 @@ import {
   serverDirectCheckoutOfferingResponseSchema,
   serverDirectCheckoutOfferingWithItemsResponseSchema,
   serverDirectSubscriptionCancelPreviewRequestSchema,
+  serverDirectSubscriptionCancelRequestSchema,
   serverDirectSubscriptionCancelResponseSchema,
   serverDirectSubscriptionChangeCancelResponseSchema,
   serverDirectSubscriptionChangePreviewResponseSchema,
@@ -311,6 +312,34 @@ test('cancel and resume answers parse the service shapes', () => {
     }).success,
     false,
   )
+})
+
+test('cancel requests trim the app reference as checkout does', () => {
+  assert.deepEqual(
+    serverDirectSubscriptionCancelPreviewRequestSchema.parse({
+      appId: 'app',
+      appReference: ' LIC-1 ',
+    }),
+    { appId: 'app', appReference: 'LIC-1' },
+  )
+  assert.equal(
+    serverDirectSubscriptionCancelRequestSchema.parse({
+      appId: 'app',
+      appReference: ' LIC-1 ',
+      reason: 'Customer canceled',
+    }).appReference,
+    'LIC-1',
+  )
+  for (const appReference of ['   ', 'x'.repeat(65)]) {
+    assert.equal(
+      serverDirectSubscriptionCancelRequestSchema.safeParse({
+        appId: 'app',
+        appReference,
+        reason: 'Customer canceled',
+      }).success,
+      false,
+    )
+  }
 })
 
 test('checkout requests take an optional trimmed app reference', () => {

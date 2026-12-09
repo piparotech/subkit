@@ -384,9 +384,6 @@ test('cancel, cancel preview and resume send the app reference and check the ans
       ],
     ],
   )
-  assert.throws(() =>
-    subkit.subscriptions.previewCancel({ subscriptionRef, appReference: ' user-1' }),
-  )
   responses[`POST /api/server/direct-subscriptions/${encodedRef}/resume`] = {
     subscriptionRef: 'checkout-intent:other',
     autoRenew: true,
@@ -398,6 +395,40 @@ test('cancel, cancel preview and resume send the app reference and check the ans
       { idempotencyKey: 'subscription-resume-2' },
     ),
   )
+})
+
+test('cancel, cancel preview and resume trim the app reference as checkout does', async () => {
+  const outcome = { subscriptionRef, endsOn: '2026-12-20', mode: 'notice', refund: null }
+  const responses = {
+    [`POST /api/server/direct-subscriptions/${encodedRef}/cancel/preview`]: outcome,
+    [`POST /api/server/direct-subscriptions/${encodedRef}/cancel`]: {
+      ...outcome,
+      cancelledAt: '2026-12-01T10:00:00.000Z',
+    },
+    [`POST /api/server/direct-subscriptions/${encodedRef}/resume`]: {
+      subscriptionRef,
+      autoRenew: true,
+      nextChargeOn: null,
+    },
+  }
+  const { requests, subkit } = createClient(({ method, path }) => responses[`${method} ${path}`])
+  await subkit.subscriptions.previewCancel({ subscriptionRef, appReference: ' LIC-1 ' })
+  await subkit.subscriptions.cancel(
+    { subscriptionRef, appReference: ' LIC-1 ', reason: 'Customer canceled' },
+    { idempotencyKey: 'subscription-cancel-trim' },
+  )
+  await subkit.subscriptions.resume(
+    { subscriptionRef, appReference: ' LIC-1 ', reason: 'Customer stayed' },
+    { idempotencyKey: 'subscription-resume-trim' },
+  )
+  assert.deepEqual(
+    requests.map(({ body }) => body.appReference),
+    ['LIC-1', 'LIC-1', 'LIC-1'],
+  )
+  for (const appReference of ['   ', 'x'.repeat(65)]) {
+    assert.throws(() => subkit.subscriptions.previewCancel({ subscriptionRef, appReference }))
+  }
+  assert.equal(requests.length, 3)
 })
 
 test('refusal helpers read typed reasons and ignore everything else', async () => {

@@ -7,8 +7,8 @@ const microsSchema = z.number().int().nonnegative()
 const selectionRevisionSchema = z.string().regex(/^[a-f0-9]{64}$/)
 const currencyCodeSchema = z.string().regex(/^[A-Z]{3}$/)
 const promotionCodeSchema = z.string().trim().min(1).max(64)
-// The cancel routes match the trimmed value.
-const checkoutAppReferenceSchema = z.string().trim().min(1).max(64)
+// Checkout stores the trimmed value, so the cancel routes must send it trimmed too.
+const appReferenceSchema = z.string().trim().min(1).max(64)
 const reasonSchema = z.string().trim().min(1)
 const orderQuantitySchema = z.number().int().min(1).max(2_147_483_647)
 const environmentSchema = z.enum(['sandbox', 'production'])
@@ -111,7 +111,7 @@ export const serverDirectSubscriptionQuoteResponseSchema = z.strictObject({
 
 export const serverDirectIndividualSubscriptionCheckoutRequestSchema = z.strictObject({
   appId: z.string().min(1),
-  appReference: checkoutAppReferenceSchema.optional(),
+  appReference: appReferenceSchema.optional(),
   items: serverDirectSubscriptionOrderItemsSchema,
   offeringIdentifier: z.string().min(1),
   packageIdentifier: z.string().min(1),
@@ -126,7 +126,7 @@ export const serverDirectIndividualSubscriptionCheckoutRequestSchema = z.strictO
 export const serverDirectOrganizationSubscriptionCheckoutRequestSchema = z
   .strictObject({
     appId: z.string().min(1),
-    appReference: checkoutAppReferenceSchema.optional(),
+    appReference: appReferenceSchema.optional(),
     buyer: z.literal('organization'),
     items: serverDirectSubscriptionOrderItemsSchema,
     locale: z
@@ -300,12 +300,6 @@ export const serverDirectSubscriptionChangeCancelResponseSchema = z.strictObject
   state: serverDirectSubscriptionChangeStateSchema,
   subscriptionRef: z.string().min(1),
 })
-
-const appReferenceSchema = z
-  .string()
-  .min(1)
-  .max(64)
-  .refine((value) => value === value.trim(), { message: 'appReference has outer whitespace' })
 
 export const serverDirectSubscriptionCancelPreviewRequestSchema = z.strictObject({
   appId: z.string().min(1),
