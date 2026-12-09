@@ -151,7 +151,8 @@ try {
 A refused promotion code is `400` with `details.promotionRejection`, read with
 `promotionRejectionOf(error)`. An unknown code is `404`. `409 already_owned`
 means the subject already pays for the plan. A `502` on quote or change means
-the payment provider disagrees with the catalog: do not retry it.
+the payment provider failed or disagrees with the catalog. Retry it with backoff;
+if it stays, fix the catalog price.
 
 An idempotency key has 8 to 200 characters. `requestChange` refuses the prefix
 `restore:`. The client checks both before the request. Do not share a key

@@ -311,6 +311,9 @@ test('subscription client refuses a malformed reference or idempotency key befor
     subkit.subscriptions.requestChange(change, { idempotencyKey: 'restore:change-1' }),
   )
   assert.throws(() =>
+    subkit.subscriptions.requestChange(change, { idempotencyKey: '  restore:change-1' }),
+  )
+  assert.throws(() =>
     subkit.subscriptions.addDiscount(
       { subscriptionRef, promotionCode: 'SPRING', reason: 'Goodwill' },
       { idempotencyKey: 'x'.repeat(201) },

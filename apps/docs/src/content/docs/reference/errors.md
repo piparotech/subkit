@@ -57,15 +57,16 @@ auth, capability, ownership, beneficiary, or idempotency conflicts unchanged.
 | `invalid_request`             | 400/409        | No               | Correct shape, headers, or required reason; read `details`.    |
 | `idempotency_conflict`        | 409            | No               | Do not reuse a key for different evidence.                     |
 | `webhook_verification_failed` | 401/400        | No unchanged     | Fix provider signature/topic configuration.                    |
-| `service_unavailable`         | 503            | Yes              | Retry with backoff; keep fail-closed behavior.                 |
+| `service_unavailable`         | 502/503        | Yes              | Retry with backoff; keep fail-closed behavior.                 |
 | `server_error`                | 500            | Yes              | Retry safely and retain the request ID for support.            |
 | `unknown`                     | 500            | No by default    | Fail closed; capture the request ID.                           |
 
 A `409 invalid_request` is a refusal of a valid request. Its `details.reason`
 names the cause, for example on the flexible subscription routes. On the
 flexible subscription quote and change routes, `502 service_unavailable` means
-that the payment provider disagrees with the catalog price. Do not retry it
-unchanged, although `isRetryableSubKitErrorCode` returns `true` for the code.
+that the payment provider failed or disagrees with the catalog price. Retry it
+with backoff. If it stays, the catalog price needs a fix, and a retry does not
+help.
 
 ## Domain decisions versus technical failure
 

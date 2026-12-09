@@ -92,9 +92,11 @@ interface SubscriptionsClientOptions {
   http: HttpClient
 }
 
+// SubKit trims the Idempotency-Key header before it checks the key.
 const idempotencyKeySchema = z
   .string()
-  .refine((key) => key.trim().length >= 8 && key.trim().length <= 200, {
+  .trim()
+  .refine((key) => key.length >= 8 && key.length <= 200, {
     message: 'idempotencyKey must have 8 to 200 characters',
   })
 // SubKit gives the keys of the decreases it restores this prefix.

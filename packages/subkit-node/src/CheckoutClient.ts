@@ -54,7 +54,11 @@ export type GetDirectCheckoutStatusInput = Omit<ServerDirectCheckoutStatusReques
   appId?: string
 }
 
-export type GetDirectCheckoutOfferingInput = Omit<ServerDirectCheckoutOfferingRequest, 'appId'> & {
+// The flag stays out of this type, so callers that type their input with it keep the price-only answer.
+export type GetDirectCheckoutOfferingInput = Omit<
+  ServerDirectCheckoutOfferingRequest,
+  'appId' | 'includeItemPackages'
+> & {
   appId?: string
 }
 
@@ -235,11 +239,11 @@ export class CheckoutClient {
     options?: SubKitRequestOptions,
   ): Promise<ServerDirectCheckoutOfferingResponse>
   getOffering(
-    input: GetDirectCheckoutOfferingInput,
+    input: GetDirectCheckoutOfferingInput & { includeItemPackages?: boolean },
     options?: SubKitRequestOptions,
   ): Promise<ServerDirectCheckoutOfferingWithItemsResponse>
   getOffering(
-    input: GetDirectCheckoutOfferingInput,
+    input: GetDirectCheckoutOfferingInput & { includeItemPackages?: boolean },
     options: SubKitRequestOptions = {},
   ): Promise<ServerDirectCheckoutOfferingWithItemsResponse> {
     const body = serverDirectCheckoutOfferingRequestSchema.parse({
