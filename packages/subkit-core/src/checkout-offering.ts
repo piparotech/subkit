@@ -124,6 +124,13 @@ export const serverDirectCheckoutOfferingWithItemsResponseSchema = z
   })
   .superRefine(rejectDuplicatePackageIdentifiers)
 
+/** Tells an item package from a price package in an offering read with `includeItemPackages: true`. */
+export function isDirectCheckoutItemPackage(
+  checkoutPackage: ServerDirectCheckoutOfferingWithItemsResponse['packages'][number],
+): checkoutPackage is DirectCheckoutItemPackage {
+  return 'pricing' in checkoutPackage
+}
+
 export type ServerDirectCheckoutOfferingRequest = z.infer<
   typeof serverDirectCheckoutOfferingRequestSchema
 >

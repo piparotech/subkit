@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import {
+  isDirectCheckoutItemPackage,
   promotionRejectionSchema,
   serverDirectCheckoutOfferingRequestSchema,
   serverDirectCheckoutOfferingResponseSchema,
@@ -135,6 +136,13 @@ test('the item offering contract parses price and item packages side by side', (
     ).success,
     false,
   )
+})
+
+test('the item package guard tells item packages from price packages', () => {
+  const { packages } = serverDirectCheckoutOfferingWithItemsResponseSchema.parse(
+    offering([pricePackage, itemPackage]),
+  )
+  assert.deepEqual(packages.map(isDirectCheckoutItemPackage), [false, true])
 })
 
 test('order requests bound items and quantities', () => {

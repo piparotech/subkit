@@ -3,7 +3,11 @@ import type {
   ServerDirectCheckoutOfferingWithItemsResponse,
 } from '@piparotech/subkit-core'
 
-import type { GetDirectCheckoutOfferingInput, SubKit } from '../src/index.js'
+import {
+  type GetDirectCheckoutOfferingInput,
+  type SubKit,
+  isDirectCheckoutItemPackage,
+} from '../src/index.js'
 
 declare const subkit: SubKit
 declare const typedInput: GetDirectCheckoutOfferingInput
@@ -41,3 +45,10 @@ type DerivedOffering = Awaited<ReturnType<SubKit['checkout']['getOffering']>>
 export const derivedAmount = (offering: DerivedOffering): number =>
   offering.packages[0]?.amountMicros ?? 0
 export const derivedInput: Parameters<SubKit['checkout']['getOffering']>[0] = typedInput
+
+export const packageAmounts = (offering: ServerDirectCheckoutOfferingWithItemsResponse): number[] =>
+  offering.packages.map((checkoutPackage) =>
+    isDirectCheckoutItemPackage(checkoutPackage)
+      ? checkoutPackage.items.length
+      : checkoutPackage.amountMicros,
+  )

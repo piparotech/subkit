@@ -50,6 +50,7 @@ export type {
 export type { ServerDeviceActivation } from './DevicesClient.js'
 export type { OperatorContext } from './HttpClient.js'
 export { SubKitApiError, isSubKitApiError } from './errors.js'
+export { isDirectCheckoutItemPackage } from '@piparotech/subkit-core'
 export type {
   ContractLifecycleAction,
   ContractLifecycleApplyInput,

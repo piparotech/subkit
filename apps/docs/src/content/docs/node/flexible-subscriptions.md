@@ -10,6 +10,21 @@ items, add-ons and one-time items. The `subscriptions` client needs SubKit
 `checkout.getOffering({ offeringIdentifier, includeItemPackages: true })`
 returns item packages (`pricing: 'items'`) next to the price packages. Without
 the flag nothing changes. Code against the item `key`, not its position.
+`isDirectCheckoutItemPackage` tells the two kinds of package apart:
+
+```ts compile
+import { isDirectCheckoutItemPackage } from '@piparotech/subkit-node'
+
+const offering = await subkit.checkout.getOffering({
+  offeringIdentifier: 'default',
+  includeItemPackages: true,
+})
+for (const checkoutPackage of offering.packages) {
+  if (isDirectCheckoutItemPackage(checkoutPackage)) console.log(checkoutPackage.items.length)
+  else console.log(checkoutPackage.amountMicros)
+}
+```
+
 `checkout.createSession` refuses an item package with
 `409 product_unavailable`.
 

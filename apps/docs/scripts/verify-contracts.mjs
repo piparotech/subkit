@@ -49,6 +49,7 @@ await requireExports('@piparotech/subkit-node', join(root, 'packages/subkit-node
   'SubKit',
   'subscriptionRefusalOf',
   'promotionRejectionOf',
+  'isDirectCheckoutItemPackage',
   'SubKitApiError',
   'isSubKitApiError',
 ])
