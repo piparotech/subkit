@@ -1,6 +1,9 @@
+import type { ZodType } from 'zod'
+
 import {
   type ServerDirectCheckoutOfferingRequest,
   type ServerDirectCheckoutOfferingResponse,
+  type ServerDirectCheckoutOfferingWithItemsResponse,
   type ServerDirectCheckoutRecoveryRequest,
   type ServerDirectCheckoutResumeRequest,
   type ServerDirectCheckoutSessionRequest,
@@ -18,6 +21,7 @@ import {
   serverBillingPortalSessionResponseSchema,
   serverDirectCheckoutOfferingRequestSchema,
   serverDirectCheckoutOfferingResponseSchema,
+  serverDirectCheckoutOfferingWithItemsResponseSchema,
   serverDirectCheckoutRecoveryRequestSchema,
   serverDirectCheckoutResumeRequestSchema,
   serverDirectCheckoutSessionResponseSchema,
@@ -50,7 +54,11 @@ export type GetDirectCheckoutStatusInput = Omit<ServerDirectCheckoutStatusReques
   appId?: string
 }
 
-export type GetDirectCheckoutOfferingInput = Omit<ServerDirectCheckoutOfferingRequest, 'appId'> & {
+// The flag stays out of this type, so callers that type their input with it keep the price-only answer.
+export type GetDirectCheckoutOfferingInput = Omit<
+  ServerDirectCheckoutOfferingRequest,
+  'appId' | 'includeItemPackages'
+> & {
   appId?: string
 }
 
@@ -221,18 +229,40 @@ export class CheckoutClient {
     })
   }
 
+  /** `includeItemPackages: true` requires a SubKit service with flexible subscriptions. */
+  getOffering(
+    input: GetDirectCheckoutOfferingInput & { includeItemPackages: true },
+    options?: SubKitRequestOptions,
+  ): Promise<ServerDirectCheckoutOfferingWithItemsResponse>
+  getOffering(
+    input: GetDirectCheckoutOfferingInput & { includeItemPackages?: false },
+    options?: SubKitRequestOptions,
+  ): Promise<ServerDirectCheckoutOfferingResponse>
+  getOffering(
+    input: GetDirectCheckoutOfferingInput & { includeItemPackages?: boolean },
+    options?: SubKitRequestOptions,
+  ): Promise<ServerDirectCheckoutOfferingWithItemsResponse>
+  // Never selected by a call, but ReturnType and Parameters read the last overload.
   getOffering(
     input: GetDirectCheckoutOfferingInput,
+    options?: SubKitRequestOptions,
+  ): Promise<ServerDirectCheckoutOfferingResponse>
+  getOffering(
+    input: GetDirectCheckoutOfferingInput & { includeItemPackages?: boolean },
     options: SubKitRequestOptions = {},
-  ): Promise<ServerDirectCheckoutOfferingResponse> {
+  ): Promise<ServerDirectCheckoutOfferingWithItemsResponse> {
     const body = serverDirectCheckoutOfferingRequestSchema.parse({
       ...input,
       appId: resolveAppId(input.appId, this.appId),
     })
+    const responseSchema: ZodType<ServerDirectCheckoutOfferingWithItemsResponse> =
+      body.includeItemPackages === true
+        ? serverDirectCheckoutOfferingWithItemsResponseSchema
+        : serverDirectCheckoutOfferingResponseSchema
     return this.http.post('/api/server/direct-checkout/offering', {
       ...options,
       body,
-      responseSchema: serverDirectCheckoutOfferingResponseSchema.refine(
+      responseSchema: responseSchema.refine(
         (offering) => offering.identifier === body.offeringIdentifier,
         { message: 'Checkout offering does not match the request' },
       ),

@@ -9,6 +9,8 @@ import {
 import type { HttpClient } from './HttpClient.js'
 import type { SubKitMutationOptions, SubKitRequestOptions } from './requestOptions.js'
 
+const itemKeyPattern = /^[a-z][a-z0-9_]{0,63}$/
+
 const planVersionLifecycleResultSchema = z.object({
   planVersionId: z.string(),
   state: z.enum(['published', 'retired']),
@@ -18,6 +20,11 @@ export type PlanVersionLifecycleResult = z.infer<typeof planVersionLifecycleResu
 
 export interface UpdatePlanVersionLifecycleInput {
   action: 'publish' | 'retire'
+  /**
+   * Publish only: exactly the item keys that the draft removes from the last published or
+   * retired version, at most 200. Requires SubKit 0.34.0 or later.
+   */
+  confirmRemovedItemKeys?: string[]
   planVersionId: string
   reason: string
 }
@@ -36,12 +43,24 @@ export class ProductsClient {
     this.http = options.http
   }
 
-  updatePlanVersionLifecycle(
+  // Async: callers of this released method handle every failure as a rejected promise.
+  async updatePlanVersionLifecycle(
     input: UpdatePlanVersionLifecycleInput,
     options: SubKitMutationOptions,
   ): Promise<PlanVersionLifecycleResult> {
     const { planVersionId, ...body } = input
-    return this.http.patch(`/api/server/plan-versions/${encodeURIComponent(planVersionId)}`, {
+    if (body.confirmRemovedItemKeys != null) {
+      if (body.action !== 'publish') {
+        throw new Error('SubKit confirmRemovedItemKeys applies only to publish.')
+      }
+      if (body.confirmRemovedItemKeys.length > 200) {
+        throw new Error('SubKit confirmRemovedItemKeys accepts at most 200 item keys.')
+      }
+      if (!body.confirmRemovedItemKeys.every((key) => itemKeyPattern.test(key))) {
+        throw new Error('SubKit confirmRemovedItemKeys accepts only item keys such as seats_2.')
+      }
+    }
+    return await this.http.patch(`/api/server/plan-versions/${encodeURIComponent(planVersionId)}`, {
       ...options,
       body,
       responseSchema: planVersionLifecycleResultSchema,

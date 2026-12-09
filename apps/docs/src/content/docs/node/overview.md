@@ -103,7 +103,17 @@ Pool IDs are private data, not capabilities; availability is a snapshot. Never
 sum unrelated pools or equate billing ownership with a personal seat.
 `getOrganizationGuestSubscription` may add `price` and `billing`;
 `createOrganizationBillingPortalSession` opens the portal.
-Organization methods remain sandbox-only.
+Organization methods remain sandbox-only for price packages. For an
+organization purchase of an item package they also accept a production key.
+Such a purchase has `price: null`; its item quantities are in
+`subscriptions.getState`.
+
+## Flexible subscriptions
+
+Item packages have priced items instead of one price. The `subscriptions`
+client quotes, buys, changes, discounts and cancels them.
+`billing.getDirectSummary` does not list item subscriptions. See
+[Flexible subscriptions](/docs/node/flexible-subscriptions/).
 
 ## Hosted direct billing
 

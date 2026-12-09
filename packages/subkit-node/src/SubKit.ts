@@ -11,6 +11,7 @@ import { LicensesClient } from './LicensesClient.js'
 import { OfferingsClient } from './OfferingsClient.js'
 import { PaymentsClient } from './PaymentsClient.js'
 import { ProductsClient } from './ProductsClient.js'
+import { SubscriptionsClient } from './SubscriptionsClient.js'
 
 export interface SubKitOptions {
   apiBaseUrl: string
@@ -39,6 +40,7 @@ export class SubKit {
   readonly offerings: OfferingsClient
   readonly payments: PaymentsClient
   readonly products: ProductsClient
+  readonly subscriptions: SubscriptionsClient
 
   constructor(options: SubKitOptions) {
     const http = new HttpClient({
@@ -62,5 +64,6 @@ export class SubKit {
     this.offerings = new OfferingsClient({ appId: options.appId, http })
     this.payments = new PaymentsClient({ appId: options.appId, http })
     this.products = new ProductsClient({ appId: options.appId, http })
+    this.subscriptions = new SubscriptionsClient({ appId: options.appId, http })
   }
 }

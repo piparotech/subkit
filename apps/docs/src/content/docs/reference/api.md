@@ -200,6 +200,44 @@ Zod contracts are exported by `@piparotech/subkit-core` as
 `serverDirectBillingSummaryRequestSchema`, and
 `serverDirectBillingSummaryResponseSchema`.
 
+### Flexible subscriptions
+
+These routes need SubKit 0.34.0 or later. An item package has priced items
+instead of one price. The checkout offering read returns item packages only
+with `includeItemPackages: true`. The subscription reference is the
+`checkoutIntentId` of the subscription checkout, of the form
+`checkout-intent:<id>`. The cancel routes also apply to single-price Direct
+subscriptions. They take the `appReference` of the purchase: the app's answer to
+its app event, or the `appReference` of its checkout. The subscription checkout
+takes `appReference` from SubKit 0.34.1; SubKit 0.34.0 refuses the field with
+`400 validation_failed`.
+
+| Endpoint                                                                     | Method | Capability             | Idempotency key |
+| ---------------------------------------------------------------------------- | ------ | ---------------------- | --------------- |
+| `/api/server/direct-subscription-quotes`                                     | POST   | `direct_billing:read`  | No              |
+| `/api/server/direct-subscription-checkouts`                                  | POST   | `direct_billing:write` | Yes             |
+| `/api/server/direct-subscriptions/:subscriptionRef/state`                    | GET    | `direct_billing:read`  | No              |
+| `/api/server/direct-subscriptions/:subscriptionRef/changes/preview`          | POST   | `direct_billing:read`  | No              |
+| `/api/server/direct-subscriptions/:subscriptionRef/changes`                  | POST   | `direct_billing:write` | Yes             |
+| `/api/server/direct-subscriptions/:subscriptionRef/changes/:changeId/cancel` | POST   | `direct_billing:write` | Yes             |
+| `/api/server/direct-subscriptions/:subscriptionRef/discount`                 | POST   | `direct_billing:write` | Yes             |
+| `/api/server/direct-subscriptions/:subscriptionRef/cancel/preview`           | POST   | `direct_billing:read`  | No              |
+| `/api/server/direct-subscriptions/:subscriptionRef/cancel`                   | POST   | `direct_billing:write` | Yes             |
+| `/api/server/direct-subscriptions/:subscriptionRef/resume`                   | POST   | `direct_billing:write` | Yes             |
+
+The order is the complete list of item keys and quantities, from 1 to 50
+items. The service prices it from its published catalog. A request never
+carries an amount or a provider ID. A refusal of a valid request is
+`409 invalid_request` with `details.reason`, for example `selection_changed`,
+`change_open`, `mixed_change` or `usage_exceeds_capacity`;
+`serverDirectSubscriptionRefusalReasonSchema` lists all values. A refused
+promotion code carries `details.promotionRejection`. The normative Zod contracts are
+exported by `@piparotech/subkit-core`, for example
+`serverDirectCheckoutOfferingWithItemsResponseSchema`,
+`serverDirectSubscriptionQuoteRequestSchema`,
+`serverDirectSubscriptionCheckoutRequestSchema` and
+`serverDirectSubscriptionStateResponseSchema`.
+
 ### Guest checkout
 
 `POST /api/server/guest-checkout/sessions` requires `direct_billing:write` and
