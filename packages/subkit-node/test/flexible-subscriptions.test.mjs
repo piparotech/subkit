@@ -291,6 +291,14 @@ test('change cancel accepts the restored change and rejects another subscription
 
   answer = { subscriptionRef, changeId: 'dsc_1', state: 'scheduled', cancelRequested: true }
   assert.deepEqual(await cancel('cancel-3'), answer)
+  for (const changeId of [' ', 'x'.repeat(201)]) {
+    assert.throws(() =>
+      subkit.subscriptions.cancelChange(
+        { subscriptionRef, changeId, reason: 'Kept the seats' },
+        { idempotencyKey: 'cancel-4' },
+      ),
+    )
+  }
   assert.equal(requests.length, 3)
 })
 
@@ -509,6 +517,22 @@ test('plan publish forwards the confirmed removed item keys', async () => {
       { idempotencyKey: 'publish-3' },
     ),
   )
+  for (const key of ['Seat-1', '', '1seat', 'x'.repeat(65)]) {
+    assert.throws(() =>
+      subkit.products.updatePlanVersionLifecycle(
+        { action: 'publish', planVersionId: 'pv_1', reason: 'Drop', confirmRemovedItemKeys: [key] },
+        { idempotencyKey: 'publish-4' },
+      ),
+    )
+  }
+  for (const idempotencyKey of ['short', '  short  ', 'x'.repeat(201)]) {
+    assert.throws(() =>
+      subkit.products.updatePlanVersionLifecycle(
+        { action: 'publish', planVersionId: 'pv_1', reason: 'Publish' },
+        { idempotencyKey },
+      ),
+    )
+  }
   assert.equal(requests.length, 2)
 })
 

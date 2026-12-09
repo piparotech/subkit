@@ -7,7 +7,13 @@ import {
 } from '@piparotech/subkit-core'
 
 import type { HttpClient } from './HttpClient.js'
-import type { SubKitMutationOptions, SubKitRequestOptions } from './requestOptions.js'
+import {
+  type SubKitMutationOptions,
+  type SubKitRequestOptions,
+  idempotencyKeySchema,
+} from './requestOptions.js'
+
+const itemKeyPattern = /^[a-z][a-z0-9_]{0,63}$/
 
 const planVersionLifecycleResultSchema = z.object({
   planVersionId: z.string(),
@@ -53,7 +59,11 @@ export class ProductsClient {
       if (body.confirmRemovedItemKeys.length > 200) {
         throw new Error('SubKit confirmRemovedItemKeys accepts at most 200 item keys.')
       }
+      if (!body.confirmRemovedItemKeys.every((key) => itemKeyPattern.test(key))) {
+        throw new Error('SubKit confirmRemovedItemKeys accepts only item keys such as seats_2.')
+      }
     }
+    idempotencyKeySchema.parse(options.idempotencyKey)
     return this.http.patch(`/api/server/plan-versions/${encodeURIComponent(planVersionId)}`, {
       ...options,
       body,

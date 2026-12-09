@@ -47,7 +47,11 @@ import {
 
 import type { HttpClient } from './HttpClient.js'
 import { SubKitApiError } from './errors.js'
-import type { SubKitMutationOptions, SubKitRequestOptions } from './requestOptions.js'
+import {
+  type SubKitMutationOptions,
+  type SubKitRequestOptions,
+  idempotencyKeySchema,
+} from './requestOptions.js'
 
 type WithOptionalAppId<Request extends { appId: string }> = Omit<Request, 'appId'> & {
   appId?: string
@@ -92,13 +96,6 @@ interface SubscriptionsClientOptions {
   http: HttpClient
 }
 
-// SubKit trims the Idempotency-Key header before it checks the key.
-const idempotencyKeySchema = z
-  .string()
-  .trim()
-  .refine((key) => key.length >= 8 && key.length <= 200, {
-    message: 'idempotencyKey must have 8 to 200 characters',
-  })
 // SubKit gives the keys of the decreases it restores this prefix.
 const changeIdempotencyKeySchema = idempotencyKeySchema.refine(
   (key) => !key.startsWith('restore:'),
@@ -214,7 +211,9 @@ export class SubscriptionsClient {
   ): Promise<ServerDirectSubscriptionChangeCancelResponse> {
     idempotencyKeySchema.parse(options.idempotencyKey)
     const { changeId, subscriptionRef, ...request } = input
-    if (changeId.trim() === '') throw new Error('SubKit changeId is required.')
+    if (changeId.trim() === '' || changeId.length > 200) {
+      throw new Error('SubKit changeId must have 1 to 200 characters.')
+    }
     const path = `${subscriptionPath(subscriptionRef)}/changes/${encodeURIComponent(changeId)}/cancel`
     return this.http.post(path, {
       ...options,
