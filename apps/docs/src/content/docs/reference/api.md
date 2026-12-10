@@ -266,7 +266,8 @@ payment, the withdrawal period: `purchase.paid` goes out on that day and
 `provisionOn` names it. The buyer fields belong to the purchase: a retry under
 the same `purchaseReference` with other values is `409`. An update year or a
 renewal for an `appReference` whose auto-renewal is running is
-`409 already_owned`.
+`409 already_owned`. From SubKit 0.34.1 a flexible subscription with the same
+reference is not such an auto-renewal.
 
 `POST /api/server/guest-checkout/status` requires `direct_billing:read` and
 takes `{ appId, purchaseReference }`. Besides `status`, `paymentVerified` and the
@@ -433,9 +434,10 @@ take no `reason`.
 one app reference, for example a license ID: a purchase whose `purchase.paid`
 event the app answered with this `reference`, a purchase whose checkout named it
 as `appReference` (an update year), the subscriptions of those purchases or
-answered with it, and the documents of all of them. Nothing of another app or
-environment is returned, and no name, address, or card. An unknown reference
-answers empty lists.
+answered with it, and the documents of all of them. From SubKit 0.34.1 it also
+finds a flexible subscription whose checkout named the reference. Nothing of
+another app or environment is returned, and no name, address, or card. An
+unknown reference answers empty lists.
 
 ```json
 {
