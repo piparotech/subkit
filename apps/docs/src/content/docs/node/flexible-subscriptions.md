@@ -141,7 +141,9 @@ purchase, for example a license ID, as `appReference` in `createCheckout`
 (SubKit 0.34.1 or later). Without it, the reference exists only after the app
 answered a later app event of the subscription with one.
 `cancel` answers `mode`, `endsOn` and `refund` (`amount` in the minor unit, or
-`null` until known). `resume` answers `nextChargeOn`.
+`null` until known). `mode` is `periodEnd`, `notice`, `immediate`, or
+`minimumTerm` when a renewal is cancelled inside its minimum term (SubKit 0.36.0
+or later). `resume` answers `nextChargeOn`.
 
 ## Refusals and keys
 

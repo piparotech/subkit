@@ -319,7 +319,7 @@ export const serverDirectSubscriptionCancelRequestSchema = z.strictObject({
 
 export const serverDirectSubscriptionCancelPreviewResponseSchema = z.strictObject({
   endsOn: z.iso.date(),
-  mode: z.enum(['periodEnd', 'notice', 'immediate']),
+  mode: z.enum(['periodEnd', 'notice', 'immediate', 'minimumTerm']),
   /** `amount` is in the minor unit of `currency`, or `null` when SubKit cannot compute it. */
   refund: z
     .strictObject({
