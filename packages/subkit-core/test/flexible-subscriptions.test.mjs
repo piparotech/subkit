@@ -312,6 +312,13 @@ test('cancel and resume answers parse the service shapes', () => {
     refund: null,
   }
   assert.deepEqual(serverDirectSubscriptionCancelResponseSchema.parse(cancelled), cancelled)
+  // SubKit 0.36.0 answers `minimumTerm` for a cancellation inside the minimum term of a renewal.
+  const withinTerm = { ...cancelled, mode: 'minimumTerm' }
+  assert.deepEqual(serverDirectSubscriptionCancelResponseSchema.parse(withinTerm), withinTerm)
+  assert.equal(
+    serverDirectSubscriptionCancelResponseSchema.safeParse({ ...cancelled, mode: 'other' }).success,
+    false,
+  )
   assert.equal(
     serverDirectSubscriptionCancelResponseSchema.safeParse({
       ...cancelled,
