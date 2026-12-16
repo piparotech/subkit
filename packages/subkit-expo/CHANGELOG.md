@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.24
+
+### Patch Changes
+
+- Updated dependencies [a25106a]
+  - @piparotech/subkit-core@0.10.0
+
 ## 0.1.23
 
 ### Patch Changes

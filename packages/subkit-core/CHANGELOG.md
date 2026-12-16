@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.0
+
+### Minor Changes
+
+- a25106a: `cancel` and `previewCancel` accept the cancellation mode `minimumTerm`, which SubKit 0.36.0 and later answer for a renewal cancelled inside its minimum term. Earlier SDK versions rejected that answer with a parse error. Code that switches over every `mode` value must handle `minimumTerm`.
+
 ## 0.9.0
 
 ### Minor Changes
