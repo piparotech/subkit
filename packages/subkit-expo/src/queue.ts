@@ -7,7 +7,13 @@ export type QueueStatus = 'pending' | 'verified' | 'finish_failed' | 'finished' 
 export interface PurchaseQueueItem extends QueuedPurchase {
   /** A finished Store transaction being reverified without finishing it again. */
   alreadyFinished?: boolean
+  /** Until when a finished Google one-time purchase keeps its token to restore access after its access context expired. */
+  purchaseTokenRetainedUntil?: number
   status: QueueStatus
+}
+
+export interface MarkFinishedOptions {
+  retainPurchaseToken?: boolean
 }
 
 export interface PurchaseQueueBinding {
@@ -27,12 +33,15 @@ export interface PurchaseQueueStore {
   attachReconcileId(id: string, reconcileId: string | null): Promise<void>
   listPending(binding: PurchaseQueueBinding): Promise<PurchaseQueueItem[]>
   markFailed(id: string, error: string): Promise<void>
-  markFinished(id: string): Promise<void>
+  markFinished(id: string, options?: MarkFinishedOptions): Promise<void>
   markRejected(id: string, error: string): Promise<void>
   markVerified(id: string): Promise<void>
+  /** Return finished purchases with a retained token to the queue for reverification without finishing them again. */
+  requeueRetainedPurchases?(binding: PurchaseQueueBinding): Promise<void>
 }
 
 const MAX_QUEUE_ATTEMPTS = 3
+const PURCHASE_TOKEN_RETENTION_MS = 7 * 24 * 60 * 60 * 1000
 
 export function buildPurchaseQueueItem(
   purchase: SubKitIapPurchase,
@@ -61,6 +70,7 @@ export function buildPurchaseQueueItem(
     productId: purchase.productId,
     purchaseTime: purchase.transactionDate,
     purchaseToken: purchase.purchaseToken,
+    purchaseTokenRetainedUntil: existing?.purchaseTokenRetainedUntil,
     quantity: purchase.quantity,
     rawPurchase: purchase.raw,
     receipt: purchase.receipt,
@@ -122,10 +132,10 @@ export function createMemoryPurchaseQueueStore(
         updatedAt: now(),
       })
     },
-    async markFinished(id) {
+    async markFinished(id, options) {
       const item = items.get(id)
       if (item == null) return
-      items.set(id, stripSensitiveFinishedFields({ ...item, status: 'finished', updatedAt: now() }))
+      items.set(id, finishPurchaseQueueItem(item, now(), options))
     },
     async markRejected(id, error) {
       const item = items.get(id)
@@ -151,6 +161,61 @@ export function createMemoryPurchaseQueueStore(
       if (item == null) return
       items.set(id, { ...item, reconcileId, updatedAt: now() })
     },
+    async requeueRetainedPurchases(binding) {
+      const timestamp = now()
+      for (const item of items.values()) {
+        items.set(item.id, requeueRetainedPurchaseQueueItem(item, binding, timestamp))
+      }
+    },
+  }
+}
+
+export function finishPurchaseQueueItem(
+  item: PurchaseQueueItem,
+  timestamp: number,
+  options: MarkFinishedOptions = {},
+): PurchaseQueueItem {
+  const finished: PurchaseQueueItem = { ...item, status: 'finished', updatedAt: timestamp }
+  const retainedUntil = item.purchaseTokenRetainedUntil ?? timestamp + PURCHASE_TOKEN_RETENTION_MS
+  if (
+    options.retainPurchaseToken !== true ||
+    item.purchaseToken == null ||
+    retainedUntil <= timestamp
+  ) {
+    return stripSensitiveFinishedFields(finished)
+  }
+  return {
+    ...finished,
+    purchaseTokenRetainedUntil: retainedUntil,
+    rawPurchase: undefined,
+    receipt: undefined,
+  }
+}
+
+export function requeueRetainedPurchaseQueueItem(
+  item: PurchaseQueueItem,
+  binding: PurchaseQueueBinding,
+  timestamp: number,
+): PurchaseQueueItem {
+  if (item.status !== 'finished' || item.purchaseTokenRetainedUntil == null) return item
+  if (item.purchaseTokenRetainedUntil <= timestamp) {
+    return stripSensitiveFinishedFields({ ...item, updatedAt: timestamp })
+  }
+  if (
+    item.installationId !== binding.installationId ||
+    !purchaseQueueItemMatchesAppUser(item, binding.appUserId)
+  ) {
+    return item
+  }
+  return {
+    ...item,
+    alreadyFinished: true,
+    attempts: 0,
+    identityGeneration: binding.identityGeneration,
+    lastError: undefined,
+    reconcileId: undefined,
+    status: 'pending',
+    updatedAt: timestamp,
   }
 }
 
@@ -196,10 +261,11 @@ function isDrainedQueueStatus(item: PurchaseQueueItem): boolean {
   )
 }
 
-function stripSensitiveFinishedFields(item: PurchaseQueueItem): PurchaseQueueItem {
+export function stripSensitiveFinishedFields(item: PurchaseQueueItem): PurchaseQueueItem {
   return {
     ...item,
     purchaseToken: undefined,
+    purchaseTokenRetainedUntil: undefined,
     rawPurchase: undefined,
     receipt: undefined,
   }

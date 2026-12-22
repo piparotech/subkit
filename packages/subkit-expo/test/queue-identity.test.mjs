@@ -584,3 +584,98 @@ test('purchase sync coordinator marks rejected purchases as failed instead of re
   assert.equal(calls.length, 2)
   assert.deepEqual(calls[1].purchases, [])
 })
+
+const googlePass = {
+  productId: 'pass_evening',
+  purchaseTime: 1,
+  purchaseToken: 'pass-token',
+  raw: { source: 'test' },
+  receipt: 'pass-receipt',
+  store: 'google_play',
+}
+
+function createValueStorage() {
+  const values = new Map()
+  return {
+    values,
+    storage: {
+      async getItem(key) {
+        return values.get(key) ?? null
+      },
+      async removeItem(key) {
+        values.delete(key)
+      },
+      async setItem(key, value) {
+        values.set(key, value)
+      },
+    },
+  }
+}
+
+const passBinding = { appUserId: 'user_a', identityGeneration: 1, installationId: 'install_a' }
+
+test('stored queue keeps only the token of a finished consumable and requeues it after a restart', async () => {
+  const { storage, values } = createValueStorage()
+  const clock = Date.parse('2026-12-01T12:00:00.000Z')
+  const queue = createStoredPurchaseQueueStore({ now: () => clock, storage })
+  const item = await queue.enqueue(googlePass, passBinding)
+  await queue.markFinished(item.id, { retainPurchaseToken: true })
+
+  const [persisted] = JSON.parse(values.get('subkit:iap:purchase-queue:v1'))
+  assert.equal(persisted.status, 'finished')
+  assert.equal(persisted.purchaseToken, 'pass-token')
+  assert.equal(persisted.receipt, undefined)
+  assert.equal(persisted.rawPurchase, undefined)
+  assert.equal(persisted.purchaseTokenRetainedUntil, clock + 7 * 24 * 60 * 60 * 1000)
+
+  const restartedBinding = { ...passBinding, identityGeneration: 2 }
+  const restarted = createStoredPurchaseQueueStore({ now: () => clock + 1, storage })
+  await restarted.requeueRetainedPurchases(restartedBinding)
+  const [requeued] = await restarted.listPending(restartedBinding)
+  assert.equal(requeued.purchaseToken, 'pass-token')
+  assert.equal(requeued.alreadyFinished, true)
+  assert.equal(requeued.status, 'pending')
+  assert.deepEqual(await restarted.listPending({ ...restartedBinding, appUserId: 'user_b' }), [])
+})
+
+test('stored queue drops a retained token once its retention ended', async () => {
+  const { storage, values } = createValueStorage()
+  let clock = Date.parse('2026-12-01T12:00:00.000Z')
+  const queue = createStoredPurchaseQueueStore({ now: () => clock, storage })
+  const item = await queue.enqueue(googlePass, passBinding)
+  await queue.markFinished(item.id, { retainPurchaseToken: true })
+
+  clock += 7 * 24 * 60 * 60 * 1000 + 1
+  await queue.requeueRetainedPurchases(passBinding)
+
+  assert.deepEqual(await queue.listPending(passBinding), [])
+  const [persisted] = JSON.parse(values.get('subkit:iap:purchase-queue:v1'))
+  assert.equal(persisted.purchaseToken, undefined)
+  assert.equal(persisted.purchaseTokenRetainedUntil, undefined)
+})
+
+test('stored queue loads finished items written before token retention existed', async () => {
+  const { storage, values } = createValueStorage()
+  values.set(
+    'subkit:iap:purchase-queue:v1',
+    JSON.stringify([
+      {
+        attempts: 0,
+        createdAt: 1,
+        id: 'google_play:token:pass-token',
+        identityGeneration: 1,
+        installationId: 'install_a',
+        productId: 'pass_evening',
+        status: 'finished',
+        store: 'google_play',
+        updatedAt: 1,
+        userId: 'user_a',
+      },
+    ]),
+  )
+  const queue = createStoredPurchaseQueueStore({ storage })
+
+  await queue.requeueRetainedPurchases(passBinding)
+
+  assert.deepEqual(await queue.listPending(passBinding), [])
+})

@@ -5,7 +5,10 @@ import {
   type QueueStatus,
   buildPurchaseQueueItem,
   createPurchaseQueueId,
+  finishPurchaseQueueItem,
   purchaseQueueItemMatchesBinding,
+  requeueRetainedPurchaseQueueItem,
+  stripSensitiveFinishedFields,
 } from './queue.js'
 import type { SubKitIapPurchase } from './types.js'
 
@@ -109,9 +112,9 @@ export function createStoredPurchaseQueueStore(
         }
       })
     },
-    async markFinished(id) {
+    async markFinished(id, finishOptions) {
       await updateItem(options.storage, key, id, (item) =>
-        stripSensitiveFinishedFields({ ...item, status: 'finished', updatedAt: now() }),
+        finishPurchaseQueueItem(item, now(), finishOptions),
       )
     },
     async markRejected(id, error) {
@@ -138,6 +141,15 @@ export function createStoredPurchaseQueueStore(
         reconcileId,
         updatedAt: now(),
       }))
+    },
+    async requeueRetainedPurchases(binding) {
+      const items = await readItems(options.storage, key)
+      const timestamp = now()
+      await writeItems(
+        options.storage,
+        key,
+        items.map((item) => requeueRetainedPurchaseQueueItem(item, binding, timestamp)),
+      )
     },
   }
 }
@@ -212,15 +224,6 @@ function isDrainedQueueStatus(item: PurchaseQueueItem): boolean {
   )
 }
 
-function stripSensitiveFinishedFields(item: PurchaseQueueItem): PurchaseQueueItem {
-  return {
-    ...item,
-    purchaseToken: undefined,
-    rawPurchase: undefined,
-    receipt: undefined,
-  }
-}
-
 function parsePurchaseQueueItem(value: unknown): PurchaseQueueItem | null {
   if (!isRecord(value)) return null
 
@@ -268,6 +271,7 @@ function parsePurchaseQueueItem(value: unknown): PurchaseQueueItem | null {
     productId,
     purchaseTime: readNumber(value, 'purchaseTime'),
     purchaseToken: readString(value, 'purchaseToken'),
+    purchaseTokenRetainedUntil: readNumber(value, 'purchaseTokenRetainedUntil'),
     quantity: readNumber(value, 'quantity'),
     rawPurchase: value.rawPurchase,
     receipt: readString(value, 'receipt'),

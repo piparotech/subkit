@@ -77,9 +77,10 @@ export function createPurchaseSyncCoordinator(
       const binding = await currentQueueBinding(appUserId)
       await options.iap.initConnection()
       const availablePurchases = await options.iap.getAvailablePurchases()
-      await options.queue.enqueueMany(availablePurchases, binding, {
-        reverifyFinished: input.reason === 'manual_restore' || options.accessContext?.() == null,
-      })
+      const reverifyFinished =
+        input.reason === 'manual_restore' || options.accessContext?.() == null
+      await options.queue.enqueueMany(availablePurchases, binding, { reverifyFinished })
+      if (reverifyFinished) await options.queue.requeueRetainedPurchases?.(binding)
       const result = await drainQueue(input.reason, binding)
       if (input.reason === 'foreground') lastForegroundSyncAt = now
       return result
@@ -226,8 +227,11 @@ export function createPurchaseSyncCoordinator(
             ))
       if (item == null) continue
       await options.queue.markVerified(item.id)
+      const finishOptions = {
+        retainPurchaseToken: transaction.isConsumable && item.store === 'google_play',
+      }
       if (item.alreadyFinished === true) {
-        await options.queue.markFinished(item.id)
+        await options.queue.markFinished(item.id, finishOptions)
         continue
       }
       try {
@@ -235,7 +239,7 @@ export function createPurchaseSyncCoordinator(
           isConsumable: transaction.isConsumable,
           purchase: queueItemToPurchase(item),
         })
-        await options.queue.markFinished(item.id)
+        await options.queue.markFinished(item.id, finishOptions)
       } catch (error) {
         const message = error instanceof Error ? error.message : 'Failed to finish transaction'
         await options.queue.markFailed(item.id, message)
