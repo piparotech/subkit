@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.25
+
+### Patch Changes
+
+- 549b64a: `purchasePackage` recovers an open Store purchase when the Store answers `already-owned`. A purchase whose verification was rejected stays unfinished at the Store, so the next purchase attempt failed with `already-owned` and Google Play refunded the purchase after about three days. The SDK now reverifies the open purchase of that product through a manual restore and returns `verified` once SubKit accepts it. A renewed rejection returns `failed` with `purchaseMayHaveCompleted: true`. Without a matching open purchase the Store error stays unchanged. No API change.
+- 7b398b2: A consumed Google Play one-time purchase, such as a pass, gives access again after its access context expired. Google Play never returns a consumed purchase from `getAvailablePurchases`, and the purchase queue dropped its token once the purchase was finished, so a restart after the 15-minute session left a verified pass without access. The queue now keeps the token of a finished Google consumable for 7 days and sends it again for reverification when no access context exists or on a manual restore. Other app users, other installations, subscriptions and rejected purchases never re-send a kept token. Custom `PurchaseQueueStore` implementations keep working: `markFinished` gains an optional second argument and `requeueRetainedPurchases` is optional.
+
 ## 0.1.24
 
 ### Patch Changes

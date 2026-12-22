@@ -1,23 +1,11 @@
 {
-  "baseCommit": "2577841c26129e015969448fe9a251d0dc3ffb70",
+  "baseCommit": "90bb0f3da0b62d6bb76a75d46e506c3d08adc7e9",
   "releases": [
-    {
-      "name": "@piparotech/subkit-core",
-      "type": "minor",
-      "oldVersion": "0.9.0",
-      "newVersion": "0.10.0"
-    },
-    {
-      "name": "@piparotech/subkit-node",
-      "type": "minor",
-      "oldVersion": "0.7.0",
-      "newVersion": "0.8.0"
-    },
     {
       "name": "@piparotech/subkit-expo",
       "type": "patch",
-      "oldVersion": "0.1.23",
-      "newVersion": "0.1.24"
+      "oldVersion": "0.1.24",
+      "newVersion": "0.1.25"
     }
   ]
 }
