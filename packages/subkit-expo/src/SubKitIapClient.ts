@@ -10,6 +10,7 @@ import {
   type RuntimeDeviceActivationResult,
   type RuntimeOfferingsResponse,
   type StoreIdentityHints,
+  type StoreName,
   resolveEntitlementAccess,
 } from '@piparotech/subkit-core'
 
@@ -596,65 +597,91 @@ function createSubKitClient(
       for (const purchase of purchases) {
         syncResult = await processPurchaseEvent(purchase)
       }
-      if (generation !== identity.generation) {
-        return {
-          error: {
-            code: 'validation_failed',
-            message: 'SubKit discarded a stale purchase result after identity change',
-            retryable: false,
-          },
-          status: 'failed',
-        }
-      }
-      if (syncResult == null) return { purchaseId: productId, status: 'pending' }
-      const expectedStore = platform === 'ios' ? 'apple_app_store' : 'google_play'
-      const conflict = syncResult.conflicts.find(
-        (item) => item.store === expectedStore && item.storeProductId === productId,
-      )
-      if (conflict != null) {
-        return {
-          error: {
-            code: 'ownership_conflict',
-            message: 'This store purchase cannot be assigned automatically',
-            metadata: { purchaseMayHaveCompleted: true, resolution: conflict.resolution },
-            retryable: false,
-          },
-          status: 'failed',
-        }
-      }
-      const rejected = syncResult.rejectedPurchases.find(
-        (item) => item.store === expectedStore && item.storeProductId === productId,
-      )
-      if (rejected != null || syncResult.verificationStatus === 'failed') {
-        return {
-          error: {
-            code: rejected?.code ?? 'validation_failed',
-            message: 'The store purchase could not be verified',
-            metadata: { purchaseMayHaveCompleted: true },
-            retryable: false,
-          },
-          status: 'failed',
-        }
-      }
-      const acceptedTransactions = syncResult.acceptedPurchases
-      const requestedTransactionAccepted = purchases.some((purchase) => {
-        if (purchase.store !== expectedStore || purchase.productId !== productId) return false
-        const transactionId =
-          purchase.transactionId ?? purchase.originalTransactionId ?? purchase.orderId
-        return transactionId != null && acceptedTransactions.includes(transactionId)
-      })
-      if (!requestedTransactionAccepted) {
-        return { purchaseId: productId, status: 'pending' }
-      }
-      return { customerInfo: syncResult.customerInfo, status: 'verified' }
+      if (generation !== identity.generation) return stalePurchaseResult()
+      return purchaseResultFromSync(syncResult, purchases, productId)
     } catch (error) {
       // Once the Store returns, a verification/transport error must not invite another charge.
       if (storeRequestResolved) {
         logger?.warn('SubKit purchase requires reconciliation after Store response', error)
         return { purchaseId: productId, status: 'pending' }
       }
+      if (isAlreadyOwnedIapError(normalizeIapError(error).code)) {
+        return recoverAlreadyOwnedPurchase(productId, generation, error)
+      }
       return purchaseResultFromIapError(error)
     }
+  }
+
+  // The Store refuses a new charge while an unfinished purchase of the product exists.
+  async function recoverAlreadyOwnedPurchase(
+    productId: string,
+    generation: number,
+    storeError: unknown,
+  ): Promise<PurchaseResult> {
+    try {
+      const ownedPurchases = (await adapterBundle.iap.getAvailablePurchases()).filter(
+        (purchase) => purchase.store === expectedStore() && purchase.productId === productId,
+      )
+      if (ownedPurchases.length === 0) return purchaseResultFromIapError(storeError)
+      const syncResult = await internalSyncPurchases({ force: true, reason: 'manual_restore' })
+      if (generation !== identity.generation) return stalePurchaseResult()
+      return purchaseResultFromSync(syncResult, ownedPurchases, productId)
+    } catch (error) {
+      logger?.warn('SubKit could not reconcile an already-owned Store purchase', error)
+      return { purchaseId: productId, status: 'pending' }
+    }
+  }
+
+  function expectedStore(): StoreName {
+    return platform === 'ios' ? 'apple_app_store' : 'google_play'
+  }
+
+  function purchaseResultFromSync(
+    syncResult: PurchaseSyncResult | null,
+    purchases: SubKitIapPurchase[],
+    productId: string,
+  ): PurchaseResult {
+    if (syncResult == null) return { purchaseId: productId, status: 'pending' }
+    const store = expectedStore()
+    const conflict = syncResult.conflicts.find(
+      (item) => item.store === store && item.storeProductId === productId,
+    )
+    if (conflict != null) {
+      return {
+        error: {
+          code: 'ownership_conflict',
+          message: 'This store purchase cannot be assigned automatically',
+          metadata: { purchaseMayHaveCompleted: true, resolution: conflict.resolution },
+          retryable: false,
+        },
+        status: 'failed',
+      }
+    }
+    const rejected = syncResult.rejectedPurchases.find(
+      (item) => item.store === store && item.storeProductId === productId,
+    )
+    if (rejected != null || syncResult.verificationStatus === 'failed') {
+      return {
+        error: {
+          code: rejected?.code ?? 'validation_failed',
+          message: 'The store purchase could not be verified',
+          metadata: { purchaseMayHaveCompleted: true },
+          retryable: false,
+        },
+        status: 'failed',
+      }
+    }
+    const acceptedTransactions = syncResult.acceptedPurchases
+    const requestedTransactionAccepted = purchases.some((purchase) => {
+      if (purchase.store !== store || purchase.productId !== productId) return false
+      const transactionId =
+        purchase.transactionId ?? purchase.originalTransactionId ?? purchase.orderId
+      return transactionId != null && acceptedTransactions.includes(transactionId)
+    })
+    if (!requestedTransactionAccepted) {
+      return { purchaseId: productId, status: 'pending' }
+    }
+    return { customerInfo: syncResult.customerInfo, status: 'verified' }
   }
 
   async function replaceDevice(input: {
@@ -1225,6 +1252,23 @@ function validateConfigureSubKitOptions(options: ConfigureSubKitOptions): void {
       throw error
     throw new Error('SubKit apiBaseUrl must be a valid URL')
   }
+}
+
+function stalePurchaseResult(): PurchaseResult {
+  return {
+    error: {
+      code: 'validation_failed',
+      message: 'SubKit discarded a stale purchase result after identity change',
+      retryable: false,
+    },
+    status: 'failed',
+  }
+}
+
+const alreadyOwnedIapErrorCodes = new Set(['already-owned', 'already_owned', 'e_already_owned'])
+
+function isAlreadyOwnedIapError(code: string | undefined): boolean {
+  return code != null && alreadyOwnedIapErrorCodes.has(code.toLowerCase())
 }
 
 function purchaseResultFromIapError(error: unknown): PurchaseResult {

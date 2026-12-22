@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import test from 'node:test'
 
-import { client, configureSubKit } from '../dist/index.js'
+import { client, configureSubKit, createMemoryPurchaseQueueStore } from '../dist/index.js'
 
 function createCustomerInfo() {
   return {
@@ -72,7 +72,7 @@ function createOfferings(google) {
   }
 }
 
-function installFetch(offerings, reconciledPurchases = []) {
+function installFetch(offerings, reconciledPurchases = [], reconcile = {}) {
   const previousFetch = globalThis.fetch
   globalThis.fetch = async (url, request) => {
     if (String(url).endsWith('/api/runtime/customer-info')) {
@@ -81,6 +81,29 @@ function installFetch(offerings, reconciledPurchases = []) {
     if (String(url).endsWith('/api/runtime/iap/reconcile')) {
       const body = JSON.parse(request.body)
       reconciledPurchases.push(body.purchases)
+      reconcile.bodies?.push(body)
+      if (reconcile.rejected === true) {
+        return new Response(
+          JSON.stringify({
+            acceptedPurchases: [],
+            checkedAt: '2026-07-01T00:00:00.000Z',
+            conflicts: [],
+            customerInfo: createCustomerInfo(),
+            finishableTransactions: [],
+            rejectedPurchases: [
+              {
+                code: 'validation_failed',
+                message: 'Google Play did not confirm the purchase',
+                store: 'google_play',
+                storeProductId: 'com.acme.premium',
+                transactionId: 'purchase_direct',
+              },
+            ],
+            verificationStatus: 'failed',
+          }),
+          { status: 200 },
+        )
+      }
       return new Response(
         JSON.stringify({
           acceptedPurchases: ['purchase_direct'],
@@ -140,7 +163,7 @@ function createAdapter(subscriptionOffers, requests, directPurchases = [], finis
   }
 }
 
-function configureAndroid(adapter) {
+function configureAndroid(adapter, overrides = {}) {
   return configureSubKit({
     adapterBundle: { iap: adapter },
     appStateSource: {
@@ -152,6 +175,7 @@ function configureAndroid(adapter) {
     installationId: 'install_123',
     platform: 'android',
     sdkKey: 'runtime_public_key',
+    ...overrides,
   })
 }
 
@@ -284,6 +308,120 @@ test('purchasePackage immediately reconciles and finishes a directly returned An
     assert.equal(reconciledPurchases[0][0].transactionId, 'purchase_direct')
     assert.equal(finished.length, 1)
     assert.equal(finished[0].purchase.transactionId, 'purchase_direct')
+  } finally {
+    client.stop()
+    restoreFetch()
+  }
+})
+
+function createOwnedPurchaseAdapter(requests, ownedPurchases, finished, firstAttemptPurchases) {
+  const adapter = createAdapter(
+    [{ basePlanId: 'monthly-base', id: 'intro-7-day', offerToken: 'selected-token' }],
+    requests,
+    [],
+    finished,
+  )
+  return {
+    ...adapter,
+    async getAvailablePurchases() {
+      return ownedPurchases
+    },
+    async requestPurchase(request) {
+      requests.push(request)
+      if (requests.length === 1 && firstAttemptPurchases != null) return firstAttemptPurchases
+      throw Object.assign(new Error('Item already owned'), { code: 'already-owned' })
+    },
+  }
+}
+
+const ownedGooglePurchase = {
+  productId: 'com.acme.premium',
+  purchaseToken: 'token_direct',
+  raw: { productId: 'com.acme.premium', store: 'google' },
+  receipt: 'token_direct',
+  store: 'google_play',
+  transactionId: 'purchase_direct',
+}
+
+const introOfferings = () =>
+  createOfferings({
+    basePlanId: 'monthly-base',
+    offerIds: ['intro-7-day'],
+    productId: 'com.acme.premium',
+  })
+
+test('purchasePackage verifies an already-owned purchase that a rejected attempt left unfinished', async () => {
+  const requests = []
+  const finished = []
+  const bodies = []
+  const reconcile = { bodies, rejected: true }
+  const restoreFetch = installFetch(introOfferings(), [], reconcile)
+
+  try {
+    const configuredClient = configureAndroid(
+      createOwnedPurchaseAdapter(requests, [ownedGooglePurchase], finished, [ownedGooglePurchase]),
+      { queue: createMemoryPurchaseQueueStore() },
+    )
+    await configuredClient.getCustomerInfo()
+    const rejectedAttempt = await configuredClient.purchasePackage('monthly')
+    reconcile.rejected = false
+    const result = await configuredClient.purchasePackage('monthly')
+
+    assert.equal(rejectedAttempt.error?.metadata?.purchaseMayHaveCompleted, true)
+    assert.equal(result.status, 'verified')
+    assert.equal(requests.length, 2)
+    assert.ok(bodies.some((body) => body.reason === 'manual_restore'))
+    assert.deepEqual(
+      finished.map((input) => input.purchase.transactionId),
+      ['purchase_direct'],
+    )
+  } finally {
+    client.stop()
+    restoreFetch()
+  }
+})
+
+test('purchasePackage reports an already-owned purchase the restore still rejects', async () => {
+  const requests = []
+  const finished = []
+  const bodies = []
+  const restoreFetch = installFetch(introOfferings(), [], { bodies, rejected: true })
+
+  try {
+    const configuredClient = configureAndroid(
+      createOwnedPurchaseAdapter(requests, [ownedGooglePurchase], finished),
+      { queue: createMemoryPurchaseQueueStore() },
+    )
+    await configuredClient.getCustomerInfo()
+    const result = await configuredClient.purchasePackage('monthly')
+
+    assert.equal(result.status, 'failed')
+    assert.equal(result.error.code, 'validation_failed')
+    assert.equal(result.error.retryable, false)
+    assert.equal(result.error.metadata?.purchaseMayHaveCompleted, true)
+    assert.ok(bodies.some((body) => body.reason === 'manual_restore'))
+    assert.deepEqual(finished, [])
+  } finally {
+    client.stop()
+    restoreFetch()
+  }
+})
+
+test('purchasePackage keeps the store error when already-owned has no matching purchase', async () => {
+  const requests = []
+  const bodies = []
+  const restoreFetch = installFetch(introOfferings(), [], { bodies })
+
+  try {
+    const configuredClient = configureAndroid(createOwnedPurchaseAdapter(requests, [], []), {
+      queue: createMemoryPurchaseQueueStore(),
+    })
+    await configuredClient.getCustomerInfo()
+    const result = await configuredClient.purchasePackage('monthly')
+
+    assert.equal(result.status, 'failed')
+    assert.equal(result.error.code, 'already-owned')
+    assert.deepEqual(bodies, [])
   } finally {
     client.stop()
     restoreFetch()

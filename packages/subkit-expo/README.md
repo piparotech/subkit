@@ -45,6 +45,8 @@ A durable reconcile job that is still running returns `null` from restore/sync, 
 
 After the native Store returns a purchase, later transport or verification exceptions return `pending`. Do not offer another purchase. A terminal verification failure carries `error.metadata.purchaseMayHaveCompleted: true`; this means the Store purchase needs recovery or support, not that no charge occurred. Ownership conflicts include the server's `resolution` in error metadata. Neither terminal failures nor pending results grant access.
 
+When the Store answers a purchase with `already-owned`, the SDK reverifies the open purchase of that product through a manual restore and returns `verified` once SubKit accepts it. A rejection keeps `purchaseMayHaveCompleted: true`. Without a matching open purchase the Store error stays unchanged.
+
 ## Documentation
 
 - [Expo overview](https://subkit.piparo.tech/docs/expo/overview/)
