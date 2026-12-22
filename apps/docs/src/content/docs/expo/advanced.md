@@ -81,6 +81,13 @@ A custom `queue` must implement the complete `PurchaseQueueStore` interface:
 store purchases through `enqueueMany`, so persist batches with a single
 storage write.
 
+Two parts are optional. For a finished Google consumable the coordinator calls
+`markFinished(id, { retainPurchaseToken: true })`, which asks the store to keep
+the purchase token for 7 days, and `requeueRetainedPurchases(binding)` returns
+those purchases to the queue as already finished when a sync must reverify them. A store without them keeps
+working, but a consumed Google pass then gives access only until its access
+context expires.
+
 ## Custom CustomerInfo cache
 
 The default cache is scoped to SDK key + installation ID + hashed user

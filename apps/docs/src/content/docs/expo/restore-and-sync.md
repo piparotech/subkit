@@ -60,6 +60,12 @@ alone does not drain the queue. An empty sync refreshes valid Store access;
 restore and expired-context syncs reverify available finished transactions
 without finishing them again.
 
+Google Play does not return a consumed one-time purchase, such as a pass, from
+the store again. The default queues therefore keep the purchase token of a
+finished Google consumable for 7 days and reverify it in these syncs too, so
+access survives an expired access context. Other app users, subscriptions and
+rejected purchases never re-send a kept token.
+
 ## Manual sync
 
 `syncPurchases({ reason, force? })` triggers a sync directly. Every sync
