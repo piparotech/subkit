@@ -100,7 +100,10 @@ async function buySelectedPackage(packageIdentifier: string) {
 
 A terminal verification rejection can happen after a Store charge. Such failures
 carry `error.metadata.purchaseMayHaveCompleted: true`; keep the purchase
-blocked and offer reconciliation or support instead of another purchase.
+blocked and offer reconciliation or support instead of another purchase. If
+the user taps buy again and the Store answers `already-owned`, the SDK
+reverifies the open purchase through a manual restore and returns `verified`
+once SubKit accepts it.
 Ownership conflicts include `error.metadata.resolution`. After a native Store
 response, transport exceptions during reconciliation return `pending`, never
 `cancelled` or a safe-to-retry purchase failure.
