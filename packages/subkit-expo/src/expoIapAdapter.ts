@@ -13,6 +13,7 @@ import {
   requestPurchase,
   restorePurchases,
 } from 'expo-iap'
+import { Platform } from 'react-native'
 
 import type {
   SubKitExpoIapAdapter,
@@ -34,7 +35,9 @@ export function createExpoIapAdapter(): SubKitIapAdapterBundle {
       await endConnection()
     },
     async fetchProducts(input) {
-      const products = await fetchProducts({ skus: input.skus, type: input.type })
+      const products = await withStoreReconnect(() =>
+        fetchProducts({ skus: input.skus, type: input.type }),
+      )
       return normalizeProducts(products ?? [], input.type === 'all' ? 'in-app' : input.type)
     },
     async finishTransaction(input) {
@@ -44,17 +47,26 @@ export function createExpoIapAdapter(): SubKitIapAdapterBundle {
       await finishTransaction({ isConsumable: input.isConsumable, purchase: input.purchase.raw })
     },
     async getAvailablePurchases() {
-      const purchases = await getAvailablePurchases({
-        alsoPublishToEventListenerIOS: false,
-        includeSuspendedAndroid: true,
-        onlyIncludeActiveItemsIOS: true,
-      })
+      const purchases = await withStoreReconnect(() =>
+        getAvailablePurchases({
+          alsoPublishToEventListenerIOS: false,
+          includeSuspendedAndroid: true,
+          onlyIncludeActiveItemsIOS: true,
+        }),
+      )
       return purchases.map(normalizePurchase)
     },
     async initConnection() {
       return initConnection()
     },
     async requestPurchase(input) {
+      if (Platform.OS === 'android') {
+        // Without a connection expo-iap resolves with no purchase instead of failing. The products
+        // are cached, so this only checks the connection.
+        await withStoreReconnect(() =>
+          fetchProducts({ skus: [input.productId], type: input.productType }),
+        )
+      }
       const purchases = await requestPurchase(toExpoPurchaseRequest(input))
       if (purchases == null) return []
       return (Array.isArray(purchases) ? purchases : [purchases]).map(normalizePurchase)
@@ -78,6 +90,19 @@ export function createExpoIapAdapter(): SubKitIapAdapterBundle {
   }
 
   return { iap, listeners }
+}
+
+// Google Play can drop the billing service while the app runs. expo-iap keeps the connection marked
+// as ready and then skips initConnection, so every request fails until the connection is ended.
+async function withStoreReconnect<T>(request: () => Promise<T>): Promise<T> {
+  if (Platform.OS !== 'android') return request()
+  try {
+    return await request()
+  } catch {
+    await endConnection()
+    await initConnection()
+    return request()
+  }
 }
 
 export async function endExpoIapConnection(): Promise<void> {

@@ -87,6 +87,20 @@ Expected once offline limits pass: expiring entitlements end at `expiresAt`;
 non-expiring entitlements end after the offline age limit (default 30 days).
 A reconnect and refresh restores access — [Offline access](/docs/expo/offline/).
 
+## Android: Store requests fail until the app restarts
+
+Google Play can drop the billing service while the app runs. The SDK opens a new connection and tries
+once more. The Play Billing Library can also reconnect by itself, but `expo-iap` enables that by
+reflection and R8 strips the method. If your release build minifies code, keep it:
+
+```txt
+-keepclassmembers class com.android.billingclient.api.BillingClient$Builder {
+  *** enableAutoServiceReconnection();
+}
+```
+
+With Expo, pass the rule as `android.extraProguardRules` to `expo-build-properties`.
+
 ## Hook never leaves `isLoading`
 
 - The client is not configured (`state === 'unconfigured'`).
