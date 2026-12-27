@@ -31,15 +31,52 @@ let availableProducts = []
 export function setAvailableProductsForTest(products) { availableProducts = products }
 let availablePurchases = []
 export function setAvailablePurchasesForTest(purchases) { availablePurchases = purchases }
-export async function endConnection() {}
-export async function fetchProducts() { return availableProducts }
+// Like expo-iap on Android: a dropped billing service leaves the connection marked as ready, so
+// initConnection does nothing until endConnection resets it.
+let markedReady = false
+let serviceConnected = true
+let storeOutage = false
+export function setStoreOutageForTest(outage) { storeOutage = outage }
+export function dropStoreConnectionForTest() {
+  markedReady = true
+  serviceConnected = false
+}
+function requireStoreConnection(code) {
+  if (!serviceConnected) throw Object.assign(new Error('Billing client not ready'), { code })
+}
+let requestedPurchases = []
+export function takeRequestedPurchasesForTest() {
+  const requested = requestedPurchases
+  requestedPurchases = []
+  return requested
+}
+export async function endConnection() {
+  markedReady = false
+  serviceConnected = false
+}
+export async function fetchProducts() {
+  requireStoreConnection('query-product')
+  return availableProducts
+}
 export async function finishTransaction() {}
 export async function getAppTransactionIOS() { return { environment: 'Production' } }
-export async function getAvailablePurchases() { return availablePurchases }
-export async function initConnection() { return true }
+export async function getAvailablePurchases() {
+  requireStoreConnection('service-unavailable')
+  return availablePurchases
+}
+export async function initConnection() {
+  if (markedReady) return true
+  if (storeOutage) throw Object.assign(new Error('Store is down'), { code: 'init-connection' })
+  serviceConnected = true
+  markedReady = true
+  return true
+}
 export function purchaseErrorListener() { return { remove() {} } }
 export function purchaseUpdatedListener() { return { remove() {} } }
-export async function requestPurchase() { return null }
+export async function requestPurchase(request) {
+  if (serviceConnected) requestedPurchases.push(request)
+  return []
+}
 export async function restorePurchases() {}
 `
 
