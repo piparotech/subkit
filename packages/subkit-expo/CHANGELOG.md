@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.26
+
+### Patch Changes
+
+- d8d53e7: Recover on Android when Google Play drops the billing service while the app runs. Offerings, restores and purchases now open a new Store connection and try once more. Before, they failed until the app was restarted.
+
 ## 0.1.25
 
 ### Patch Changes

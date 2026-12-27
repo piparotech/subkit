@@ -1,11 +1,11 @@
 {
-  "baseCommit": "90bb0f3da0b62d6bb76a75d46e506c3d08adc7e9",
+  "baseCommit": "e0e8f641604f0113f4f96722326e0c29842728f5",
   "releases": [
     {
       "name": "@piparotech/subkit-expo",
       "type": "patch",
-      "oldVersion": "0.1.24",
-      "newVersion": "0.1.25"
+      "oldVersion": "0.1.25",
+      "newVersion": "0.1.26"
     }
   ]
 }
